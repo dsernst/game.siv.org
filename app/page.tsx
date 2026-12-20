@@ -6,14 +6,14 @@ import { newId } from '@/lib/useRoom'
 export default function Home() {
   const router = useRouter()
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-8">
-      <h1 className="text-2xl font-semibold">game.siv.org</h1>
-      <p className="text-zinc-600">
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 px-6 py-16">
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">game.siv.org</h1>
+      <p className="text-base/7 text-pretty text-muted sm:text-lg/8">
         Propose statements, answer privately, and guess where the group stands. Points go to whoever
         asks the question the group most misjudged about itself.
       </p>
       <button
-        className="rounded bg-black px-4 py-2 text-white"
+        className="inline-flex h-11 w-fit items-center rounded-full bg-fg px-6 text-sm font-medium text-bg shadow-card transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[.98]"
         onClick={() => router.push(`/r/${newId()}`)}
       >
         New room
