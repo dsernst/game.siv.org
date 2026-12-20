@@ -1,0 +1,37 @@
+import { act, fail, GameError, getRoom } from '@/lib/db'
+import type { Action } from '@/lib/game'
+
+type Ctx = RouteContext<'/api/rooms/[room]'>
+
+export async function GET(_: Request, { params }: Ctx) {
+  return Response.json(await getRoom(str((await params).room, 40)))
+}
+
+export async function POST(req: Request, { params }: Ctx) {
+  try {
+    const room = str((await params).room, 40)
+    await act(room, parseAction(await req.json().catch(() => null)))
+    return new Response(null, { status: 204 })
+  } catch (e) {
+    if (e instanceof GameError) return new Response(e.message, { status: 400 })
+    throw e
+  }
+}
+
+const str = (v: unknown, max: number) =>
+  typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : fail('Invalid input')
+
+const score = (v: unknown) =>
+  Number.isInteger(v) && Math.abs(v as number) <= 100 ? (v as number) : fail('Invalid input')
+
+function parseAction(b: { [k: string]: unknown } | null): Action {
+  if (!b) return fail('Invalid input')
+  const player = str(b.player, 40)
+  if (b.type === 'join') return { type: 'join', player, name: str(b.name, 40) }
+  if (b.type === 'question') return { type: 'question', player, text: str(b.text, 300) }
+  const qid = str(b.qid, 40)
+  if (b.type === 'reveal') return { type: 'reveal', player, qid }
+  if (b.type === 'answer')
+    return { type: 'answer', player, qid, self: score(b.self), guess: score(b.guess) }
+  return fail('Invalid input')
+}

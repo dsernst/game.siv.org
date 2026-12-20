@@ -1,0 +1,136 @@
+import { createClient, type Client, type Transaction } from '@libsql/client'
+import { stats, type Action, type RoomState } from './game'
+
+/*
+Privacy: `responded` stores who answered, `answers` stores what was answered.
+Neither has a rowid or timestamp, and answers are keyed by a random id, so the
+stored data can't link an answer back to a player.
+ponytail: this protects the stored data, not a live server, which still sees
+both in the same request. Encrypted answers are the upgrade path.
+*/
+
+let client: Client | undefined
+let ready: Promise<unknown> | undefined
+
+async function db() {
+  client ??= createClient({
+    url: process.env.TURSO_DATABASE_URL ?? `file:${process.cwd()}/local.db`,
+    authToken: process.env.TURSO_AUTH_TOKEN,
+  })
+  await (ready ??= client.batch(
+    [
+      'CREATE TABLE IF NOT EXISTS players (room TEXT, id TEXT, name TEXT NOT NULL, PRIMARY KEY (room, id)) WITHOUT ROWID',
+      'CREATE TABLE IF NOT EXISTS questions (id TEXT PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, revealed INTEGER NOT NULL DEFAULT 0)',
+      'CREATE INDEX IF NOT EXISTS questions_room ON questions (room)',
+      'CREATE TABLE IF NOT EXISTS responded (qid TEXT, player TEXT, PRIMARY KEY (qid, player)) WITHOUT ROWID',
+      'CREATE TABLE IF NOT EXISTS answers (qid TEXT, id TEXT, self INTEGER NOT NULL, guess INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
+    ],
+    'write',
+  ))
+  return client
+}
+
+export class GameError extends Error {}
+export const fail = (message: string): never => {
+  throw new GameError(message)
+}
+
+export async function getRoom(room: string): Promise<RoomState> {
+  const [players, questions, responded, answers] = await (
+    await db()
+  ).batch(
+    [
+      { sql: 'SELECT id, name FROM players WHERE room = ?', args: [room] },
+      {
+        sql: 'SELECT id, author, text, revealed FROM questions WHERE room = ? ORDER BY at',
+        args: [room],
+      },
+      {
+        sql: 'SELECT r.qid, r.player FROM responded r JOIN questions q ON q.id = r.qid WHERE q.room = ?',
+        args: [room],
+      },
+      // Answers only ever leave the server once revealed
+      {
+        sql: 'SELECT a.qid, a.self, a.guess FROM answers a JOIN questions q ON q.id = a.qid WHERE q.room = ? AND q.revealed = 1',
+        args: [room],
+      },
+    ],
+    'read',
+  )
+
+  return {
+    names: Object.fromEntries(players.rows.map((p) => [String(p.id), String(p.name)])),
+    questions: questions.rows.map((q) => {
+      const mine = answers.rows.filter((a) => a.qid === q.id)
+      return {
+        id: String(q.id),
+        by: String(q.author),
+        text: String(q.text),
+        responded: responded.rows.filter((r) => r.qid === q.id).map((r) => String(r.player)),
+        stats: q.revealed
+          ? stats(mine.map((a) => ({ self: Number(a.self), guess: Number(a.guess) })))
+          : null,
+      }
+    }),
+  }
+}
+
+export async function act(room: string, action: Action) {
+  const tx = await (await db()).transaction('write')
+  try {
+    await apply(tx, room, action)
+    await tx.commit()
+  } finally {
+    tx.close()
+  }
+}
+
+async function apply(tx: Transaction, room: string, a: Action) {
+  const run = (sql: string, ...args: (string | number)[]) => tx.execute({ sql, args })
+
+  if (a.type === 'join')
+    return run(
+      'INSERT OR REPLACE INTO players (room, id, name) VALUES (?, ?, ?)',
+      room,
+      a.player,
+      a.name,
+    )
+
+  const joined = await run('SELECT 1 FROM players WHERE room = ? AND id = ?', room, a.player)
+  if (!joined.rows.length) fail('Join the room first')
+
+  if (a.type === 'question')
+    return run(
+      'INSERT INTO questions (id, room, author, text, at) VALUES (?, ?, ?, ?, ?)',
+      crypto.randomUUID(),
+      room,
+      a.player,
+      a.text,
+      Date.now(),
+    )
+
+  const { rows } = await run(
+    'SELECT revealed, (SELECT count(*) FROM responded WHERE qid = questions.id) AS n FROM questions WHERE id = ? AND room = ?',
+    a.qid,
+    room,
+  )
+  const q = rows[0] ?? fail('No such question')
+  if (q.revealed) fail('Already revealed')
+
+  if (a.type === 'reveal') {
+    if (Number(q.n) < 2) fail('Need at least 2 answers to reveal')
+    return run('UPDATE questions SET revealed = 1 WHERE id = ?', a.qid)
+  }
+
+  // Answers are final: allowing edits would require linking answer to player
+  const already = await run('SELECT 1 FROM responded WHERE qid = ? AND player = ?', a.qid, a.player)
+  if (already.rows.length) fail('Already answered')
+  await run('INSERT INTO responded (qid, player) VALUES (?, ?)', a.qid, a.player)
+  await run(
+    'INSERT INTO answers (qid, id, self, guess) VALUES (?, ?, ?, ?)',
+    a.qid,
+    crypto.randomUUID(),
+    a.self,
+    a.guess,
+  )
+}

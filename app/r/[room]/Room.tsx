@@ -2,24 +2,20 @@
 
 import { useParams } from 'next/navigation'
 import { useState } from 'react'
-import { derive } from '@/lib/game'
-import { newId, usePlayerId, useRoom } from '@/lib/useRoom'
+import { scores as getScores, type RoomState, type Stats } from '@/lib/game'
+import { usePlayerId, useRoom } from '@/lib/useRoom'
 
-type Question = ReturnType<typeof derive>['questions'][number]
+type Question = RoomState['questions'][number]
 
 export function Room() {
   const { room } = useParams<{ room: string }>()
-  const { events, send } = useRoom(room)
+  const { state, send } = useRoom(room)
   const me = usePlayerId()
-  const { names, questions, scores } = derive(events)
 
-  if (!me) return null
-  if (!names[me])
-    return (
-      <JoinForm
-        onJoin={(name) => send({ type: 'join', id: newId(), by: me, at: Date.now(), name })}
-      />
-    )
+  if (!me || !state) return null
+  const { names, questions } = state
+  const scores = getScores(questions)
+  if (!names[me]) return <JoinForm onJoin={(name) => send({ type: 'join', player: me, name })} />
 
   return (
     <main className="mx-auto max-w-xl space-y-6 p-6">
@@ -42,7 +38,7 @@ export function Room() {
           const input = e.currentTarget.elements.namedItem('text') as HTMLInputElement
           const text = input.value.trim()
           if (!text) return
-          send({ type: 'question', id: newId(), by: me, at: Date.now(), text })
+          send({ type: 'question', player: me, text })
           input.value = ''
         }}
       >
@@ -59,27 +55,9 @@ export function Room() {
           key={q.id}
           q={q}
           me={me}
-          author={names[q.by]}
-          onAnswer={(self, guess) =>
-            send({
-              type: 'answer',
-              id: newId(),
-              by: me,
-              at: Date.now(),
-              qid: q.id,
-              self,
-              guess,
-            })
-          }
-          onReveal={() =>
-            send({
-              type: 'reveal',
-              id: newId(),
-              by: me,
-              at: Date.now(),
-              qid: q.id,
-            })
-          }
+          names={names}
+          onAnswer={(self, guess) => send({ type: 'answer', player: me, qid: q.id, self, guess })}
+          onReveal={() => send({ type: 'reveal', player: me, qid: q.id })}
         />
       ))}
     </main>
@@ -110,26 +88,27 @@ function JoinForm({ onJoin }: { onJoin: (name: string) => void }) {
 function QuestionCard({
   q,
   me,
-  author,
+  names,
   onAnswer,
   onReveal,
 }: {
   q: Question
   me: string
-  author: string
+  names: Record<string, string>
   onAnswer: (self: number, guess: number) => void
   onReveal: () => void
 }) {
-  const mine = q.answers.find((a) => a.by === me)
-  const [self, setSelf] = useState(mine?.self ?? 0)
-  const [guess, setGuess] = useState(mine?.guess ?? 0)
+  const answered = q.responded.includes(me)
+  const [self, setSelf] = useState(0)
+  const [guess, setGuess] = useState(0)
 
   return (
     <section className="space-y-3 rounded border p-4">
       <div>
         <p className="font-medium">{q.text}</p>
         <p className="text-xs text-zinc-500">
-          asked by {author} · {q.answers.length} answered
+          asked by {names[q.by]} · answered:{' '}
+          {q.responded.map((id) => names[id]).join(', ') || 'nobody yet'}
         </p>
       </div>
 
@@ -137,18 +116,26 @@ function QuestionCard({
         <Result stats={q.stats} />
       ) : (
         <>
-          <Slider label="You" value={self} onChange={setSelf} />
-          <Slider label="Your guess for the group" value={guess} onChange={setGuess} />
+          {!answered && (
+            <>
+              <Slider label="You" value={self} onChange={setSelf} />
+              <Slider label="Your guess for the group" value={guess} onChange={setGuess} />
+            </>
+          )}
           <div className="flex gap-2">
-            <button
-              className="rounded bg-black px-3 py-1 text-white"
-              onClick={() => onAnswer(self, guess)}
-            >
-              {mine ? 'Update answer' : 'Submit answer'}
-            </button>
+            {answered ? (
+              <span className="py-1 text-sm text-zinc-500">Answer locked in ✓</span>
+            ) : (
+              <button
+                className="rounded bg-black px-3 py-1 text-white"
+                onClick={() => onAnswer(self, guess)}
+              >
+                Submit answer
+              </button>
+            )}
             <button
               className="rounded border px-3 py-1 disabled:opacity-40"
-              disabled={q.answers.length < 2}
+              disabled={q.responded.length < 2}
               onClick={onReveal}
             >
               Reveal
@@ -190,7 +177,7 @@ function Slider({
 
 const pos = (v: number) => `${(Math.max(-100, Math.min(100, v)) + 100) / 2}%`
 
-function Result({ stats }: { stats: NonNullable<Question['stats']> }) {
+function Result({ stats }: { stats: Stats }) {
   return (
     <div className="space-y-2 text-sm">
       <div className="relative h-8 rounded bg-zinc-100">
