@@ -200,7 +200,15 @@ function QuestionCard({
                 Submit answer
               </button>
             )}
-            <button className={secondary} disabled={q.responded.length < 2} onClick={onReveal}>
+            <button
+              className={secondary}
+              disabled={q.responded.length < 2}
+              onClick={() => {
+                const total = Object.keys(names).length
+                const msg = `Confirm early reveal? Only ${q.responded.length} of ${total} responded so far.\n\nNo one else will be able to answer.`
+                if (q.responded.length >= total || confirm(msg)) onReveal()
+              }}
+            >
               Reveal
             </button>
           </div>
