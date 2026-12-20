@@ -119,7 +119,7 @@ function Score({ t }: { t?: Tally }) {
     <span className="tabular-nums">
       <span className="font-semibold">{t.total}</span>{' '}
       <span className="text-xs text-muted">from {t.count}</span>
-      <span className="block text-[11px] text-muted">avg {Math.round(t.total / t.count)}</span>
+      <span className="block text-[11px] text-muted">{Math.round(t.total / t.count)} avg</span>
     </span>
   )
 }
