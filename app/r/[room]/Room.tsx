@@ -161,77 +161,96 @@ function QuestionCard({
   const answered = q.responded.includes(me)
   const [self, setSelf] = useState(0)
   const [guess, setGuess] = useState(0)
+  const card = 'rounded-3xl border border-line bg-surface p-5 shadow-card backdrop-blur-xl sm:p-6'
+
+  const header = (
+    <div className="space-y-1.5">
+      <div className="flex items-start gap-3">
+        <p className="flex-1 text-base/6 font-medium text-pretty">{q.text}</p>
+        {q.stats && (
+          <span aria-hidden className="text-muted transition group-open:rotate-180">
+            ▾
+          </span>
+        )}
+        {q.by === me && !q.responded.length && (
+          <button
+            aria-label="Delete question"
+            title="Delete question (only until someone answers)"
+            className={`-mt-1 -mr-1 grid size-7 shrink-0 place-items-center rounded-full text-lg text-muted transition hover:bg-subtle hover:text-fg ${focus}`}
+            onClick={onDelete}
+          >
+            ×
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-muted">
+        asked by {names[q.by]} · answered:{' '}
+        {q.responded.map((id) => names[id]).join(', ') || 'nobody yet'}
+      </p>
+    </div>
+  )
+
+  // Revealed questions collapse to just their header when tapped
+  if (q.stats)
+    return (
+      <details open className={`group ${card}`}>
+        <summary
+          className={`cursor-pointer list-none rounded-xl [&::-webkit-details-marker]:hidden ${focus}`}
+        >
+          {header}
+        </summary>
+        <div className="mt-5">
+          <Result stats={q.stats} names={names} me={me} by={q.by} />
+        </div>
+      </details>
+    )
 
   return (
-    <section className="space-y-5 rounded-3xl border border-line bg-surface p-5 shadow-card backdrop-blur-xl sm:p-6">
-      <div className="space-y-1.5">
-        <div className="flex items-start gap-3">
-          <p className="flex-1 text-base/6 font-medium text-pretty">{q.text}</p>
-          {q.by === me && !q.responded.length && (
-            <button
-              aria-label="Delete question"
-              title="Delete question (only until someone answers)"
-              className={`-mt-1 -mr-1 grid size-7 shrink-0 place-items-center rounded-full text-lg text-muted transition hover:bg-subtle hover:text-fg ${focus}`}
-              onClick={onDelete}
-            >
-              ×
-            </button>
-          )}
-        </div>
-        <p className="text-xs text-muted">
-          asked by {names[q.by]} · answered:{' '}
-          {q.responded.map((id) => names[id]).join(', ') || 'nobody yet'}
-        </p>
-      </div>
+    <section className={`space-y-5 ${card}`}>
+      {header}
 
-      {q.stats ? (
-        <Result stats={q.stats} names={names} me={me} by={q.by} />
-      ) : (
-        <>
-          {!answered && (
-            <div className="space-y-5">
-              <Slider label="You" value={self} onChange={setSelf} />
-              <div className="[--fill:var(--guess)]">
-                <Slider
-                  label={
-                    <span>
-                      Your guess for the group{' '}
-                      <span className="text-xs font-normal text-muted">
-                        · shown to everyone after reveal
-                      </span>
-                    </span>
-                  }
-                  value={guess}
-                  onChange={setGuess}
-                />
-              </div>
-            </div>
-          )}
-          <div className="flex items-center gap-2 border-t border-line pt-4">
-            {answered ? (
-              <span className="mr-auto text-sm text-muted">Answer locked in ✓</span>
-            ) : (
-              <button className={`${primary} h-9`} onClick={() => onAnswer(self, guess)}>
-                Submit answer
-              </button>
-            )}
-            {/* Only people who've answered can reveal, so it never sits next to Submit */}
-            {answered && (
-              <button
-                className={secondary}
-                disabled={q.responded.length < 2}
-                onClick={() => {
-                  const total = Object.keys(names).length
-                  const msg = `Confirm early reveal? Only ${q.responded.length} of ${total} responded so far.\n\nNo one else will be able to answer.`
-                  if (q.responded.length >= total || confirm(msg)) onReveal()
-                }}
-              >
-                Reveal
-              </button>
-            )}
+      {!answered && (
+        <div className="space-y-5">
+          <Slider label="You" value={self} onChange={setSelf} />
+          <div className="[--fill:var(--guess)]">
+            <Slider
+              label={
+                <span>
+                  Your guess for the group{' '}
+                  <span className="text-xs font-normal text-muted">
+                    · shown to everyone after reveal
+                  </span>
+                </span>
+              }
+              value={guess}
+              onChange={setGuess}
+            />
           </div>
-        </>
+        </div>
       )}
+      <div className="flex items-center gap-2 border-t border-line pt-4">
+        {answered ? (
+          <span className="mr-auto text-sm text-muted">Answer locked in ✓</span>
+        ) : (
+          <button className={`${primary} h-9`} onClick={() => onAnswer(self, guess)}>
+            Submit answer
+          </button>
+        )}
+        {/* Only people who've answered can reveal, so it never sits next to Submit */}
+        {answered && (
+          <button
+            className={secondary}
+            disabled={q.responded.length < 2}
+            onClick={() => {
+              const total = Object.keys(names).length
+              const msg = `Confirm early reveal? Only ${q.responded.length} of ${total} responded so far.\n\nNo one else will be able to answer.`
+              if (q.responded.length >= total || confirm(msg)) onReveal()
+            }}
+          >
+            Reveal
+          </button>
+        )}
+      </div>
     </section>
   )
 }
