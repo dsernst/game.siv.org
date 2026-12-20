@@ -19,10 +19,16 @@ export function useRoom(room: string) {
   const url = `/api/rooms/${room}`
 
   useEffect(() => {
-    const refresh = () => load(url).then(setState)
+    const refresh = () => {
+      if (!document.hidden) load(url).then(setState)
+    }
     refresh()
     const t = setInterval(refresh, 2000)
-    return () => clearInterval(t)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [url])
 
   const send = useCallback(
