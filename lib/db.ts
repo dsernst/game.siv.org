@@ -2,9 +2,10 @@ import { createClient, type Client, type Transaction } from '@libsql/client'
 import { stats, type Action, type RoomState } from './game'
 
 /*
-Privacy: `responded` stores who answered, `answers` stores what was answered.
-Neither has a rowid or timestamp, and answers are keyed by a random id, so the
-stored data can't link an answer back to a player.
+Privacy: `responded` stores who answered (and their public guess), `answers` stores
+what was privately answered. Neither has a rowid or timestamp, and answers are keyed
+by a random id, so the stored data can't link an answer back to a player. The guess
+must never be copied into `answers`, or matching it would reveal whose answer it is.
 ponytail: this protects the stored data, not a live server, which still sees
 both in the same request. One potential upgrade is encrypted answers.
 */
@@ -22,8 +23,8 @@ async function db() {
       'CREATE TABLE IF NOT EXISTS players (room TEXT, id TEXT, name TEXT NOT NULL, PRIMARY KEY (room, id)) WITHOUT ROWID',
       'CREATE TABLE IF NOT EXISTS questions (id TEXT PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, revealed INTEGER NOT NULL DEFAULT 0)',
       'CREATE INDEX IF NOT EXISTS questions_room ON questions (room)',
-      'CREATE TABLE IF NOT EXISTS responded (qid TEXT, player TEXT, PRIMARY KEY (qid, player)) WITHOUT ROWID',
-      'CREATE TABLE IF NOT EXISTS answers (qid TEXT, id TEXT, self INTEGER NOT NULL, guess INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
+      'CREATE TABLE IF NOT EXISTS responded (qid TEXT, player TEXT, guess INTEGER NOT NULL, PRIMARY KEY (qid, player)) WITHOUT ROWID',
+      'CREATE TABLE IF NOT EXISTS answers (qid TEXT, id TEXT, self INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
     ],
     'write',
   ))
@@ -46,12 +47,12 @@ export async function getRoom(room: string): Promise<RoomState> {
         args: [room],
       },
       {
-        sql: 'SELECT r.qid, r.player FROM responded r JOIN questions q ON q.id = r.qid WHERE q.room = ?',
+        sql: 'SELECT r.qid, r.player, r.guess FROM responded r JOIN questions q ON q.id = r.qid WHERE q.room = ?',
         args: [room],
       },
       // Answers only ever leave the server once revealed
       {
-        sql: 'SELECT a.qid, a.self, a.guess FROM answers a JOIN questions q ON q.id = a.qid WHERE q.room = ? AND q.revealed = 1',
+        sql: 'SELECT a.qid, a.self FROM answers a JOIN questions q ON q.id = a.qid WHERE q.room = ? AND q.revealed = 1',
         args: [room],
       },
     ],
@@ -62,13 +63,18 @@ export async function getRoom(room: string): Promise<RoomState> {
     names: Object.fromEntries(players.rows.map((p) => [String(p.id), String(p.name)])),
     questions: questions.rows.map((q) => {
       const mine = answers.rows.filter((a) => a.qid === q.id)
+      const who = responded.rows.filter((r) => r.qid === q.id)
       return {
         id: String(q.id),
         by: String(q.author),
         text: String(q.text),
-        responded: responded.rows.filter((r) => r.qid === q.id).map((r) => String(r.player)),
+        responded: who.map((r) => String(r.player)),
+        // Guesses stay hidden until reveal too, so they can't sway anyone still answering
         stats: q.revealed
-          ? stats(mine.map((a) => ({ self: Number(a.self), guess: Number(a.guess) })))
+          ? stats(
+              mine.map((a) => Number(a.self)),
+              Object.fromEntries(who.map((r) => [String(r.player), Number(r.guess)])),
+            )
           : null,
       }
     }),
@@ -125,12 +131,11 @@ async function apply(tx: Transaction, room: string, a: Action) {
   // Answers are final: allowing edits would require linking answer to player
   const already = await run('SELECT 1 FROM responded WHERE qid = ? AND player = ?', a.qid, a.player)
   if (already.rows.length) fail('Already answered')
-  await run('INSERT INTO responded (qid, player) VALUES (?, ?)', a.qid, a.player)
+  await run('INSERT INTO responded (qid, player, guess) VALUES (?, ?, ?)', a.qid, a.player, a.guess)
   await run(
-    'INSERT INTO answers (qid, id, self, guess) VALUES (?, ?, ?, ?)',
+    'INSERT INTO answers (qid, id, self) VALUES (?, ?, ?)',
     a.qid,
     crypto.randomUUID(),
     a.self,
-    a.guess,
   )
 }

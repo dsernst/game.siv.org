@@ -2,22 +2,24 @@
 
 Each round, every player privately answers a statement (-100 disagree .. 100 agree) and guesses where the group stands. Players should only ever learn the **group aggregate**, never an individual's answer.
 
+**Guesses are public.** Each player's guess is shown, by name, after reveal, since players are scored on how close it lands. A guess can loosely hint at someone's own view (people tend to assume others feel like they do), but it's never their answer.
+
 ## What's guaranteed
 
 1. **Answers never leave the server individually.** The room API (`GET /api/rooms/[room]`) returns, per question, only:
    - _who_ has answered (so the group knows who it's waiting on)
-   - after reveal: the aggregate `{ n, mean, spread, guess, surprisal }`
+   - after reveal: the aggregate `{ n, mean, spread, surprisal }`, plus each player's public guess
 
    Raw answers are never sent to any client, before or after reveal.
 
 2. **The database doesn't link an answer to who gave it.** Submitting writes two rows to two separate tables:
 
-   | Table       | Columns                             |
-   | ----------- | ----------------------------------- |
-   | `responded` | `qid`, `player`                     |
-   | `answers`   | `qid`, random `id`, `self`, `guess` |
+   | Table       | Columns                    |
+   | ----------- | -------------------------- |
+   | `responded` | `qid`, `player`, `guess`   |
+   | `answers`   | `qid`, random `id`, `self` |
 
-   `answers` has no player column, no timestamp, and no rowid (`WITHOUT ROWID`, keyed by a random UUID). So rows sit in random order, not insertion order, and can't be matched back to `responded`.
+   The guess lives only on `responded`, never in `answers`, or matching it would reveal whose answer is whose. `answers` has no player column, no timestamp, and no rowid (`WITHOUT ROWID`, keyed by a random UUID). So rows sit in random order, not insertion order, and can't be matched back to `responded`.
 
 3. **No differencing over time.** Aggregates are only shown once, at reveal, and answers are frozen after that. Nobody can watch the average move as each person answers. That's also why **answers are final**: editing one would require linking it back to its author.
 

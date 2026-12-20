@@ -10,7 +10,8 @@ export type Stats = {
   n: number
   mean: number
   spread: number
-  guess: number
+  // Guesses are public once revealed, keyed by player
+  guesses: Record<string, number>
   surprisal: number
 }
 
@@ -28,24 +29,44 @@ export type RoomState = {
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 
-// Surprisal = distance between where the group actually is and where it guessed it was, 0..200
-export function stats(answers: { self: number; guess: number }[]): Stats {
-  const selves = answers.map((a) => a.self)
+/*
+Surprisal = average distance between each player's guess and where the group actually is, 0..200.
+Averaging each miss (not the miss of the average guess) so opposite misses can't cancel out.
+ponytail: the group mean includes each guesser's own answer, so in small groups a player can
+nudge the mean toward their guess. Excluding it would require linking answers to players.
+*/
+export function stats(selves: number[], guesses: Record<string, number>): Stats {
   const mean = avg(selves)
-  const guess = avg(answers.map((a) => a.guess))
   const spread = Math.sqrt(avg(selves.map((x) => (x - mean) ** 2)))
   return {
-    n: answers.length,
+    n: selves.length,
     mean,
     spread,
-    guess,
-    surprisal: Math.abs(mean - guess),
+    guesses,
+    surprisal: avg(Object.values(guesses).map((g) => Math.abs(g - mean))),
   }
 }
 
-// Askers earn the surprisal their questions uncover
+export const miss = (s: Stats, player: string) => Math.abs(s.guesses[player] - s.mean)
+// Points are 0..100 per question: guessers earn closeness, askers earn the average miss
+export const guessPoints = (s: Stats, player: string) => Math.round(100 - miss(s, player) / 2)
+export const askerPoints = (s: Stats) => Math.round(s.surprisal / 2)
+
+export type Tally = { total: number; count: number }
+
+// Askers earn the surprisal their questions uncover; guessers earn how close they land
 export function scores(questions: RoomState['questions']) {
-  const scores: Record<string, number> = {}
-  for (const q of questions) if (q.stats) scores[q.by] = (scores[q.by] ?? 0) + q.stats.surprisal
-  return scores
+  const asking: Record<string, Tally> = {}
+  const guessing: Record<string, Tally> = {}
+  const add = (t: Record<string, Tally>, id: string, pts: number) => {
+    t[id] ??= { total: 0, count: 0 }
+    t[id].total += pts
+    t[id].count++
+  }
+  for (const q of questions) {
+    if (!q.stats) continue
+    add(asking, q.by, askerPoints(q.stats))
+    for (const p in q.stats.guesses) add(guessing, p, guessPoints(q.stats, p))
+  }
+  return { asking, guessing }
 }

@@ -12,10 +12,12 @@ test('room flow: answers hidden until reveal, final, and unlinked from players',
   const qid = (await getRoom(r)).questions[0].id
 
   await postToRoom(r, { type: 'answer', player: 'bob', qid, self: 80, guess: -80 })
-  await expect(postToRoom(r, { type: 'answer', player: 'bob', qid, self: 0, guess: 0 })).rejects.toThrow(
-    'Already answered',
+  await expect(
+    postToRoom(r, { type: 'answer', player: 'bob', qid, self: 0, guess: 0 }),
+  ).rejects.toThrow('Already answered')
+  await expect(postToRoom(r, { type: 'reveal', player: 'alice', qid })).rejects.toThrow(
+    'Need at least 2',
   )
-  await expect(postToRoom(r, { type: 'reveal', player: 'alice', qid })).rejects.toThrow('Need at least 2')
 
   await postToRoom(r, { type: 'answer', player: 'alice', qid, self: 60, guess: -60 })
   const before = (await getRoom(r)).questions[0]
@@ -26,7 +28,7 @@ test('room flow: answers hidden until reveal, final, and unlinked from players',
   expect((await getRoom(r)).questions[0].stats).toMatchObject({
     n: 2,
     mean: 70,
-    guess: -70,
+    guesses: { alice: -60, bob: -80 },
     surprisal: 140,
   })
   await expect(

@@ -1,14 +1,21 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { useState, type CSSProperties } from 'react'
-import { scores as getScores, type RoomState, type Stats } from '@/lib/game'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  askerPoints,
+  guessPoints,
+  miss,
+  scores as getScores,
+  type RoomState,
+  type Stats,
+  type Tally,
+} from '@/lib/game'
 import { usePlayerId, useRoom } from '@/lib/useRoom'
 
 type Question = RoomState['questions'][number]
 
-const focus =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const field = `h-11 min-w-0 flex-1 rounded-full border border-line bg-surface px-4 text-sm shadow-card backdrop-blur-xl transition placeholder:text-muted focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft`
 const primary = `inline-flex h-11 shrink-0 items-center rounded-full bg-fg px-5 text-sm font-medium text-bg shadow-card transition hover:opacity-90 active:scale-[.98] ${focus}`
 const secondary = `inline-flex h-10 items-center rounded-full border border-line bg-surface px-4 text-sm font-medium backdrop-blur transition hover:bg-subtle disabled:pointer-events-none disabled:opacity-40 ${focus}`
@@ -20,7 +27,7 @@ export function Room() {
 
   if (!me || !state) return null
   const { names, questions } = state
-  const scores = getScores(questions)
+  const { asking, guessing } = getScores(questions)
   if (!names[me]) return <JoinForm onJoin={(name) => send({ type: 'join', player: me, name })} />
 
   return (
@@ -32,23 +39,47 @@ export function Room() {
           </h1>
           <p className="text-sm text-muted">Share this page&apos;s URL to invite others.</p>
         </div>
-        <ul className="flex flex-wrap gap-2 text-sm">
-          {Object.entries(names).map(([id, name]) => (
-            <li
-              key={id}
-              className={`flex items-center gap-2 rounded-full border bg-surface py-1 pr-3 pl-1 backdrop-blur ${id === me ? 'border-accent/50 font-medium' : 'border-line'}`}
-            >
-              <span
-                aria-hidden
-                className={`grid size-6 place-items-center rounded-full text-[11px] font-semibold uppercase ${id === me ? 'bg-accent-soft text-fg' : 'bg-subtle text-muted'}`}
-              >
-                {name.slice(0, 1)}
-              </span>
-              {name}
-              <span className="text-muted tabular-nums">{Math.round((scores[id] ?? 0) / 2)}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface text-sm backdrop-blur">
+          <table className="w-full">
+            <thead className="text-left text-[11px] text-muted">
+              <tr>
+                <th className="px-4 pt-3 pb-1 font-medium">Player</th>
+                <th className="px-4 pt-3 pb-1 font-medium" title="How close your guesses land">
+                  Guessing
+                </th>
+                <th
+                  className="px-4 pt-3 pb-1 font-medium"
+                  title="How much your questions fool the group"
+                >
+                  Asking
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(names).map(([id, name]) => (
+                <tr key={id} className="border-t border-line first:border-t-0">
+                  <td className="px-4 py-2">
+                    <span className={`flex items-center gap-2 ${id === me ? 'font-medium' : ''}`}>
+                      <span
+                        aria-hidden
+                        className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold uppercase ${id === me ? 'bg-accent-soft text-fg' : 'bg-subtle text-muted'}`}
+                      >
+                        {name.slice(0, 1)}
+                      </span>
+                      {name}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2">
+                    <Score t={guessing[id]} />
+                  </td>
+                  <td className="px-4 py-2">
+                    <Score t={asking[id]} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </header>
 
       <form
@@ -77,6 +108,18 @@ export function Room() {
         />
       ))}
     </main>
+  )
+}
+
+function Score({ t }: { t?: Tally }) {
+  if (!t) return <span className="text-muted">–</span>
+  return (
+    <span className="tabular-nums">
+      <span className="font-semibold">{t.total}</span>{' '}
+      <span className="text-xs text-muted">
+        from {t.count} · avg {Math.round(t.total / t.count)}
+      </span>
+    </span>
   )
 }
 
@@ -127,14 +170,25 @@ function QuestionCard({
       </div>
 
       {q.stats ? (
-        <Result stats={q.stats} asker={q.by === me ? 'You' : names[q.by]} mine={q.by === me} />
+        <Result stats={q.stats} names={names} me={me} by={q.by} />
       ) : (
         <>
           {!answered && (
             <div className="space-y-5">
               <Slider label="You" value={self} onChange={setSelf} />
               <div className="[--fill:var(--guess)]">
-                <Slider label="Your guess for the group" value={guess} onChange={setGuess} />
+                <Slider
+                  label={
+                    <span>
+                      Your guess for the group{' '}
+                      <span className="text-xs font-normal text-muted">
+                        · shown to everyone after reveal
+                      </span>
+                    </span>
+                  }
+                  value={guess}
+                  onChange={setGuess}
+                />
               </div>
             </div>
           )}
@@ -161,7 +215,7 @@ function Slider({
   value,
   onChange,
 }: {
-  label: string
+  label: ReactNode
   value: number
   onChange: (v: number) => void
 }) {
@@ -169,7 +223,9 @@ function Slider({
     <label className="block space-y-2 text-sm">
       <span className="flex items-baseline justify-between font-medium">
         {label}
-        <span className="text-xs font-semibold text-[color:var(--fill,var(--accent))] tabular-nums">{value}</span>
+        <span className="text-xs font-semibold text-(--fill,var(--accent)) tabular-nums">
+          {value}
+        </span>
       </span>
       <input
         type="range"
@@ -192,14 +248,28 @@ const pct = (v: number) => (Math.max(-100, Math.min(100, v)) + 100) / 2
 const pos = (v: number) => `${pct(v)}%`
 // Keep marker labels from spilling past the card edges
 const labelPos = (v: number) => `${Math.min(88, Math.max(12, pct(v)))}%`
-const fmt = (v: number) => (Math.round(v) > 0 ? `+${Math.round(v)}` : Math.round(v) < 0 ? `−${-Math.round(v)}` : '0')
+const fmt = (v: number) =>
+  Math.round(v) > 0 ? `+${Math.round(v)}` : Math.round(v) < 0 ? `−${-Math.round(v)}` : '0'
 const lean = (mean: number) =>
-  Math.abs(mean) < 15 ? 'is split' : `${Math.abs(mean) < 50 ? 'leans toward' : 'mostly'} ${mean > 0 ? 'agree' : 'disagree'}${Math.abs(mean) < 50 ? '' : 's'}`
+  Math.abs(mean) < 15
+    ? 'is split'
+    : `${Math.abs(mean) < 50 ? 'leans toward' : 'mostly'} ${mean > 0 ? 'agree' : 'disagree'}${Math.abs(mean) < 50 ? '' : 's'}`
 const verdict = (pts: number) =>
   pts < 10 ? 'right on' : pts < 25 ? 'close' : pts < 50 ? 'a fair bit off' : 'way off'
 
-function Result({ stats, asker, mine }: { stats: Stats; asker: string; mine: boolean }) {
-  const pts = Math.round(stats.surprisal / 2)
+function Result({
+  stats,
+  names,
+  me,
+  by,
+}: {
+  stats: Stats
+  names: Record<string, string>
+  me: string
+  by: string
+}) {
+  const pts = askerPoints(stats)
+  const ranked = Object.keys(stats.guesses).sort((a, b) => miss(stats, a) - miss(stats, b))
   return (
     <div className="animate-reveal space-y-4 text-sm">
       <div className="space-y-1">
@@ -208,9 +278,9 @@ function Result({ stats, asker, mine }: { stats: Stats; asker: string; mine: boo
           <span className="text-accent tabular-nums">({fmt(stats.mean)})</span>
         </p>
         <p className="text-muted">
-          Players expected{' '}
-          <span className="font-medium text-guess tabular-nums">{fmt(stats.guess)}</span> on
-          average, {verdict(pts)}.
+          Guesses missed by{' '}
+          <span className="font-medium text-guess tabular-nums">{Math.round(stats.surprisal)}</span>{' '}
+          on average, {verdict(pts)}.
         </p>
       </div>
       <div>
@@ -219,7 +289,7 @@ function Result({ stats, asker, mine }: { stats: Stats; asker: string; mine: boo
             Group {fmt(stats.mean)}
           </span>
         </div>
-        <div className="relative h-11 overflow-hidden rounded-2xl bg-subtle">
+        <div className="relative h-11 rounded-2xl bg-subtle">
           <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-line" />
           {/* Spread band: mean ± 1 std dev */}
           <div
@@ -231,30 +301,44 @@ function Result({ stats, asker, mine }: { stats: Stats; asker: string; mine: boo
             title="Where most answers fell"
           />
           <div
-            className="absolute inset-y-1.5 w-1 -translate-x-1/2 rounded-full bg-accent"
+            className="absolute inset-y-1 z-10 w-1 -translate-x-1/2 rounded-full bg-accent ring-2 ring-bg"
             style={{ left: pos(stats.mean) }}
           />
-          <div
-            className="absolute inset-y-1.5 w-1 -translate-x-1/2 rounded-full bg-guess"
-            style={{ left: pos(stats.guess) }}
-          />
+          {ranked.map((id) => (
+            <span
+              key={id}
+              title={`${names[id]} guessed ${fmt(stats.guesses[id])}`}
+              className="absolute top-1/2 grid size-6 -translate-1/2 place-items-center rounded-full bg-guess text-[10px] font-semibold text-bg uppercase ring-2 ring-bg"
+              style={{ left: pos(stats.guesses[id]) }}
+            >
+              {names[id]?.slice(0, 1)}
+            </span>
+          ))}
         </div>
-        <div className="relative h-5 text-xs font-medium whitespace-nowrap text-guess tabular-nums">
-          <span
-            className="absolute top-1 -translate-x-1/2"
-            style={{ left: labelPos(stats.guess) }}
-          >
-            Expected {fmt(stats.guess)}
-          </span>
-        </div>
-        <div className="mt-1 flex justify-between text-[11px] text-muted">
+        <div className="mt-2 flex justify-between text-[11px] text-muted">
           <span>Disagree</span>
           <span>Agree</span>
         </div>
       </div>
+      <ol className="space-y-1.5">
+        {ranked.map((id) => (
+          <li key={id} className="flex items-center gap-2">
+            <span className={id === me ? 'font-medium' : ''}>
+              {names[id]}
+              {id === me && ' (you)'}
+            </span>
+            <span className="text-xs text-muted tabular-nums">
+              guessed <span className="text-guess">{fmt(stats.guesses[id])}</span>, off by{' '}
+              {Math.round(miss(stats, id))}
+            </span>
+            <span className="ml-auto font-semibold tabular-nums">+{guessPoints(stats, id)}</span>
+          </li>
+        ))}
+      </ol>
       <p className="border-t border-line pt-3 text-xs text-muted">
-        {asker} {mine ? 'earn' : 'earns'} <strong className="text-fg">{pts} pts</strong>: the more a
-        group misjudges itself, the more the asker scores. Based on {stats.n} answers.
+        {by === me ? 'You earn' : `${names[by]} earns`}{' '}
+        <strong className="text-fg">{pts} asking pts</strong>: the further off the guesses, the more
+        the asker scores. Based on {stats.n} answers.
       </p>
     </div>
   )
