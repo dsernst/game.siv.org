@@ -6,7 +6,7 @@ Privacy: `responded` stores who answered, `answers` stores what was answered.
 Neither has a rowid or timestamp, and answers are keyed by a random id, so the
 stored data can't link an answer back to a player.
 ponytail: this protects the stored data, not a live server, which still sees
-both in the same request. Encrypted answers are the upgrade path.
+both in the same request. One potential upgrade is encrypted answers.
 */
 
 let client: Client | undefined
