@@ -1,4 +1,4 @@
-import { act, fail, GameError, getRoom } from '@/lib/db'
+import { fail, GameError, getRoom, postToRoom } from '@/lib/db'
 import type { Action } from '@/lib/game'
 
 type Ctx = RouteContext<'/api/rooms/[room]'>
@@ -10,7 +10,7 @@ export async function GET(_: Request, { params }: Ctx) {
 export async function POST(req: Request, { params }: Ctx) {
   try {
     const room = str((await params).room, 40)
-    await act(room, parseAction(await req.json().catch(() => null)))
+    await postToRoom(room, parseAction(await req.json().catch(() => null)))
     return new Response(null, { status: 204 })
   } catch (e) {
     if (e instanceof GameError) return new Response(e.message, { status: 400 })

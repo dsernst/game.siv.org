@@ -75,7 +75,7 @@ export async function getRoom(room: string): Promise<RoomState> {
   }
 }
 
-export async function act(room: string, action: Action) {
+export async function postToRoom(room: string, action: Action) {
   const tx = await (await db()).transaction('write')
   try {
     await apply(tx, room, action)

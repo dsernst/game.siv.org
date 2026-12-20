@@ -33,7 +33,7 @@ Each round, every player privately answers a statement (-100 disagree .. 100 agr
 
 All of the logic is in two short files:
 
-- [`lib/db.ts`](lib/db.ts): schema, `getRoom` (what's returned), `act` (what's stored)
+- [`lib/db.ts`](lib/db.ts): schema, `getRoom` (what's returned), `postToRoom` (what's stored)
 - [`app/api/rooms/[room]/route.ts`](app/api/rooms/[room]/route.ts): input validation
 
 [`lib/db.test.ts`](lib/db.test.ts) checks these rules end to end: no aggregate before reveal, no second answer, no reveal with fewer than 2 answers, and no answers after reveal.
