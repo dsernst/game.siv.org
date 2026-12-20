@@ -12,6 +12,7 @@ import {
   type Tally,
 } from '@/lib/game'
 import { usePlayerId, useRoom } from '@/lib/useRoom'
+import { QuickView, lean } from './QuickView'
 
 type Question = RoomState['questions'][number]
 
@@ -156,6 +157,21 @@ function JoinForm({ onJoin }: { onJoin: (name: string) => void }) {
   )
 }
 
+function Chevron({ className }: { className: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className={`size-4 text-muted transition ${className}`}>
+      <path
+        d="m4 6 4 4 4-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 function QuestionCard({
   q,
   me,
@@ -183,9 +199,7 @@ function QuestionCard({
       <div className="flex items-start gap-3">
         <p className="flex-1 text-base/6 font-medium text-pretty">{q.text}</p>
         {q.stats && (
-          <span aria-hidden className="text-muted transition group-open:rotate-180">
-            ▾
-          </span>
+          <Chevron className="mt-1 group-open:rotate-180" />
         )}
         {q.by === me && !q.responded.length && (
           <button
@@ -218,7 +232,7 @@ function QuestionCard({
         >
           {header}
         </summary>
-        <div className="mt-5">
+        <div className="mt-4 border-t border-line pt-5">
           <Result stats={q.stats} names={names} me={me} by={q.by} />
         </div>
       </details>
@@ -314,28 +328,42 @@ const pos = (v: number) => `${pct(v)}%`
 const labelPos = (v: number) => `${Math.min(88, Math.max(12, pct(v)))}%`
 const fmt = (v: number) =>
   Math.round(v) > 0 ? `+${Math.round(v)}` : Math.round(v) < 0 ? `−${-Math.round(v)}` : '0'
-const lean = (mean: number) =>
-  Math.abs(mean) < 15
-    ? 'is split'
-    : `${Math.abs(mean) < 50 ? 'leans toward' : 'mostly'} ${mean > 0 ? 'agree' : 'disagree'}${Math.abs(mean) < 50 ? '' : 's'}`
 const verdict = (pts: number) =>
   pts < 10 ? 'right on' : pts < 25 ? 'close' : pts < 50 ? 'a fair bit off' : 'way off'
 
-function Result({
-  stats,
-  names,
-  me,
-  by,
-}: {
+type ResultProps = {
   stats: Stats
   names: Record<string, string>
   me: string
   by: string
-}) {
-  const pts = askerPoints(stats)
+}
+
+function Result(props: ResultProps) {
+  const { stats, names, me } = props
+  // Both views use the same order, closest guess first.
   const ranked = Object.keys(stats.guesses).sort((a, b) => miss(stats, a) - miss(stats, b))
   return (
-    <div className="animate-reveal space-y-4 text-sm">
+    <div className="animate-reveal space-y-1 text-sm">
+      <QuickView stats={stats} names={names} me={me} ranked={ranked} />
+
+      {/* Keep the numbers independently collapsible inside the question card. */}
+      <details className="group/numbers -mb-2">
+        <summary
+          className={`flex min-h-11 cursor-pointer list-none items-center justify-between rounded-lg text-[13px] font-medium text-muted hover:text-fg [&::-webkit-details-marker]:hidden ${focus}`}
+        >
+          Detailed results
+          <Chevron className="group-open/numbers:rotate-180" />
+        </summary>
+        <DetailedResults {...props} ranked={ranked} />
+      </details>
+    </div>
+  )
+}
+
+function DetailedResults({ stats, names, me, by, ranked }: ResultProps & { ranked: string[] }) {
+  const pts = askerPoints(stats)
+  return (
+    <div className="space-y-4">
       <div className="space-y-1">
         <p className="text-base font-semibold text-pretty">
           The group {lean(stats.mean)}:
