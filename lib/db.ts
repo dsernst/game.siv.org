@@ -116,12 +116,19 @@ async function apply(tx: Transaction, room: string, a: Action) {
     )
 
   const { rows } = await run(
-    'SELECT revealed, (SELECT count(*) FROM responded WHERE qid = questions.id) AS n FROM questions WHERE id = ? AND room = ?',
+    'SELECT author, revealed, (SELECT count(*) FROM responded WHERE qid = questions.id) AS n FROM questions WHERE id = ? AND room = ?',
     a.qid,
     room,
   )
   const q = rows[0] ?? fail('No such question')
   if (q.revealed) fail('Already revealed')
+
+  // Only for typos and false starts: once anyone answers, the question stays
+  if (a.type === 'delete') {
+    if (q.author !== a.player) fail('Only the asker can delete')
+    if (Number(q.n) > 0) fail('Already answered')
+    return run('DELETE FROM questions WHERE id = ?', a.qid)
+  }
 
   if (a.type === 'reveal') {
     if (Number(q.n) < 2) fail('Need at least 2 answers to reveal')

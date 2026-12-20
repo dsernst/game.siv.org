@@ -31,6 +31,7 @@ function parseAction(b: { [k: string]: unknown } | null): Action {
   if (b.type === 'question') return { type: 'question', player, text: str(b.text, 300) }
   const qid = str(b.qid, 40)
   if (b.type === 'reveal') return { type: 'reveal', player, qid }
+  if (b.type === 'delete') return { type: 'delete', player, qid }
   if (b.type === 'answer')
     return { type: 'answer', player, qid, self: score(b.self), guess: score(b.guess) }
   return fail('Invalid input')

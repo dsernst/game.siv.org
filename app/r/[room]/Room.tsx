@@ -105,6 +105,7 @@ export function Room() {
           names={names}
           onAnswer={(self, guess) => send({ type: 'answer', player: me, qid: q.id, self, guess })}
           onReveal={() => send({ type: 'reveal', player: me, qid: q.id })}
+          onDelete={() => send({ type: 'delete', player: me, qid: q.id })}
         />
       ))}
     </main>
@@ -148,12 +149,14 @@ function QuestionCard({
   names,
   onAnswer,
   onReveal,
+  onDelete,
 }: {
   q: Question
   me: string
   names: Record<string, string>
   onAnswer: (self: number, guess: number) => void
   onReveal: () => void
+  onDelete: () => void
 }) {
   const answered = q.responded.includes(me)
   const [self, setSelf] = useState(0)
@@ -162,7 +165,19 @@ function QuestionCard({
   return (
     <section className="space-y-5 rounded-3xl border border-line bg-surface p-5 shadow-card backdrop-blur-xl sm:p-6">
       <div className="space-y-1.5">
-        <p className="text-base/6 font-medium text-pretty">{q.text}</p>
+        <div className="flex items-start gap-3">
+          <p className="flex-1 text-base/6 font-medium text-pretty">{q.text}</p>
+          {q.by === me && !q.responded.length && (
+            <button
+              aria-label="Delete question"
+              title="Delete question (only until someone answers)"
+              className={`-mt-1 -mr-1 grid size-7 shrink-0 place-items-center rounded-full text-lg text-muted transition hover:bg-subtle hover:text-fg ${focus}`}
+              onClick={onDelete}
+            >
+              ×
+            </button>
+          )}
+        </div>
         <p className="text-xs text-muted">
           asked by {names[q.by]} · answered:{' '}
           {q.responded.map((id) => names[id]).join(', ') || 'nobody yet'}

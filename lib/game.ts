@@ -5,6 +5,7 @@ export type Action =
   | { type: 'question'; player: string; text: string }
   | { type: 'answer'; player: string; qid: string; self: number; guess: number }
   | { type: 'reveal'; player: string; qid: string }
+  | { type: 'delete'; player: string; qid: string }
 
 export type Stats = {
   n: number
