@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { Action, RoomState } from './game'
 
-export const newId = () => crypto.randomUUID().slice(0, 8)
+// Not crypto.randomUUID(): it's missing on plain-http LAN addresses (phones hitting a dev laptop)
+export const newId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('')
 
 const load = async (url: string): Promise<RoomState | null> => {
   const res = await fetch(url)
