@@ -346,7 +346,11 @@ function Result({
           <span>Agree</span>
         </div>
       </div>
-      <ol className="space-y-1.5">
+      <ol className="space-y-1.5 border-t border-line pt-3">
+        <li className="flex justify-between text-[11px] text-muted">
+          <span>Guesses</span>
+          <span>Accuracy</span>
+        </li>
         {ranked.map((id) => (
           <li key={id} className="flex items-center gap-2">
             <span className={id === me ? 'font-medium' : ''}>
@@ -357,7 +361,7 @@ function Result({
               guessed <span className="text-guess">{fmt(stats.guesses[id])}</span>, off by{' '}
               {Math.round(miss(stats, id))}
             </span>
-            <span className="ml-auto font-semibold tabular-nums">+{guessPoints(stats, id)}</span>
+            <span className="ml-auto font-semibold tabular-nums">{guessPoints(stats, id)}%</span>
           </li>
         ))}
       </ol>
