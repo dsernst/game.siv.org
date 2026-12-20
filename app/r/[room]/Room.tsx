@@ -24,10 +24,30 @@ export function Room() {
   const { room } = useParams<{ room: string }>()
   const { state, send } = useRoom(room)
   const me = usePlayerId()
+  const [sortBy, setSortBy] = useState<'guessing' | 'asking'>('guessing')
 
   if (!me || !state) return null
   const { names, questions } = state
   const { asking, guessing } = getScores(questions)
+  const tallies = { guessing, asking }
+  // Rank by average, so players aren't favored for answering or asking more; unscored sink to the bottom
+  const avgOf = (id: string) => {
+    const t = tallies[sortBy][id]
+    return t ? t.total / t.count : -1
+  }
+  const players = Object.entries(names).sort(([a], [b]) => avgOf(b) - avgOf(a))
+  const sortHeader = (col: 'guessing' | 'asking', label: string, title: string) => (
+    <th className="px-4 pt-3 pb-1 font-medium" aria-sort={sortBy === col ? 'descending' : 'none'}>
+      <button
+        title={title}
+        className={`-mx-1 rounded px-1 transition hover:text-fg ${sortBy === col ? 'text-fg' : ''} ${focus}`}
+        onClick={() => setSortBy(col)}
+      >
+        {label}
+        {sortBy === col && ' ▾'}
+      </button>
+    </th>
+  )
   if (!names[me]) return <JoinForm onJoin={(name) => send({ type: 'join', player: me, name })} />
 
   return (
@@ -44,19 +64,12 @@ export function Room() {
             <thead className="text-left text-[11px] text-muted">
               <tr>
                 <th className="px-4 pt-3 pb-1 font-medium">Player</th>
-                <th className="px-4 pt-3 pb-1 font-medium" title="How close your guesses land">
-                  Guessing
-                </th>
-                <th
-                  className="px-4 pt-3 pb-1 font-medium"
-                  title="How much your questions fool the group"
-                >
-                  Asking
-                </th>
+                {sortHeader('guessing', 'Guessing', 'How close your guesses land')}
+                {sortHeader('asking', 'Asking', 'How much your questions fool the group')}
               </tr>
             </thead>
             <tbody>
-              {Object.entries(names).map(([id, name]) => (
+              {players.map(([id, name]) => (
                 <tr key={id} className="border-t border-line first:border-t-0">
                   <td className="px-4 py-2">
                     <span className={`flex items-center gap-2 ${id === me ? 'font-medium' : ''}`}>
