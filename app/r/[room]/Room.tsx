@@ -97,10 +97,11 @@ export function Room() {
         <button className={primary}>Ask</button>
       </form>
 
-      {[...questions].reverse().map((q) => (
+      {[...questions].reverse().map((q, i) => (
         <QuestionCard
           key={q.id}
           q={q}
+          stale={i > 0}
           me={me}
           names={names}
           onAnswer={(self, guess) => send({ type: 'answer', player: me, qid: q.id, self, guess })}
@@ -117,9 +118,8 @@ function Score({ t }: { t?: Tally }) {
   return (
     <span className="tabular-nums">
       <span className="font-semibold">{t.total}</span>{' '}
-      <span className="text-xs text-muted">
-        from {t.count} · avg {Math.round(t.total / t.count)}
-      </span>
+      <span className="text-xs text-muted">from {t.count}</span>
+      <span className="block text-xs text-muted">avg {Math.round(t.total / t.count)}</span>
     </span>
   )
 }
@@ -150,8 +150,10 @@ function QuestionCard({
   onAnswer,
   onReveal,
   onDelete,
+  stale,
 }: {
   q: Question
+  stale: boolean
   me: string
   names: Record<string, string>
   onAnswer: (self: number, guess: number) => void
@@ -190,10 +192,14 @@ function QuestionCard({
     </div>
   )
 
-  // Revealed questions collapse to just their header when tapped
+  /*
+  Revealed questions collapse to just their header when tapped.
+  They start open until a newer question is asked, then collapse once: the key only
+  changes at that moment, so any manual open/close afterward is left alone.
+  */
   if (q.stats)
     return (
-      <details open className={`group ${card}`}>
+      <details key={String(stale)} open={!stale} className={`group ${card}`}>
         <summary
           className={`cursor-pointer list-none rounded-xl [&::-webkit-details-marker]:hidden ${focus}`}
         >
