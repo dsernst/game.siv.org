@@ -127,7 +127,7 @@ function QuestionCard({
       </div>
 
       {q.stats ? (
-        <Result stats={q.stats} />
+        <Result stats={q.stats} asker={q.by === me ? 'You' : names[q.by]} mine={q.by === me} />
       ) : (
         <>
           {!answered && (
@@ -188,12 +188,37 @@ function Slider({
   )
 }
 
-const pos = (v: number) => `${(Math.max(-100, Math.min(100, v)) + 100) / 2}%`
+const pct = (v: number) => (Math.max(-100, Math.min(100, v)) + 100) / 2
+const pos = (v: number) => `${pct(v)}%`
+// Keep marker labels from spilling past the card edges
+const labelPos = (v: number) => `${Math.min(88, Math.max(12, pct(v)))}%`
+const fmt = (v: number) => (Math.round(v) > 0 ? `+${Math.round(v)}` : Math.round(v) < 0 ? `−${-Math.round(v)}` : '0')
+const lean = (mean: number) =>
+  Math.abs(mean) < 15 ? 'is split' : `${Math.abs(mean) < 50 ? 'leans toward' : 'mostly'} ${mean > 0 ? 'agree' : 'disagree'}${Math.abs(mean) < 50 ? '' : 's'}`
+const verdict = (pts: number) =>
+  pts < 10 ? 'right on' : pts < 25 ? 'close' : pts < 50 ? 'a fair bit off' : 'way off'
 
-function Result({ stats }: { stats: Stats }) {
+function Result({ stats, asker, mine }: { stats: Stats; asker: string; mine: boolean }) {
+  const pts = Math.round(stats.surprisal / 2)
   return (
     <div className="animate-reveal space-y-4 text-sm">
+      <div className="space-y-1">
+        <p className="text-base font-semibold text-pretty">
+          The group {lean(stats.mean)}{' '}
+          <span className="text-accent tabular-nums">({fmt(stats.mean)})</span>
+        </p>
+        <p className="text-muted">
+          Players expected{' '}
+          <span className="font-medium text-guess tabular-nums">{fmt(stats.guess)}</span> on
+          average, {verdict(pts)}.
+        </p>
+      </div>
       <div>
+        <div className="relative h-5 text-xs font-medium whitespace-nowrap text-accent tabular-nums">
+          <span className="absolute -translate-x-1/2" style={{ left: labelPos(stats.mean) }}>
+            Group {fmt(stats.mean)}
+          </span>
+        </div>
         <div className="relative h-11 overflow-hidden rounded-2xl bg-subtle">
           <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-line" />
           {/* Spread band: mean ± 1 std dev */}
@@ -203,48 +228,34 @@ function Result({ stats }: { stats: Stats }) {
               left: pos(stats.mean - stats.spread),
               right: `calc(100% - ${pos(stats.mean + stats.spread)})`,
             }}
+            title="Where most answers fell"
           />
           <div
             className="absolute inset-y-1.5 w-1 -translate-x-1/2 rounded-full bg-accent"
             style={{ left: pos(stats.mean) }}
-            title="Actual"
           />
           <div
             className="absolute inset-y-1.5 w-1 -translate-x-1/2 rounded-full bg-guess"
             style={{ left: pos(stats.guess) }}
-            title="Guessed"
           />
         </div>
-        <div className="mt-1.5 flex justify-between text-[11px] text-muted tabular-nums">
-          <span>−100 Disagree</span>
-          <span>0</span>
-          <span>Agree 100</span>
+        <div className="relative h-5 text-xs font-medium whitespace-nowrap text-guess tabular-nums">
+          <span
+            className="absolute top-1 -translate-x-1/2"
+            style={{ left: labelPos(stats.guess) }}
+          >
+            Expected {fmt(stats.guess)}
+          </span>
+        </div>
+        <div className="mt-1 flex justify-between text-[11px] text-muted">
+          <span>Disagree</span>
+          <span>Agree</span>
         </div>
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-        <li className="flex items-center gap-1.5">
-          <span className="h-3 w-1 rounded-full bg-accent" /> Actual
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span className="h-2 w-3 rounded-full bg-accent-soft" /> Spread (±1σ)
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span className="h-3 w-1 rounded-full bg-guess" /> Guessed
-        </li>
-      </ul>
-      <dl className="grid grid-cols-4 divide-x divide-line overflow-hidden rounded-2xl border border-line bg-subtle text-center">
-        {[
-          ['Actual', Math.round(stats.mean), 'text-accent'],
-          ['Guessed', Math.round(stats.guess), 'text-guess'],
-          ['Surprisal', `${Math.round(stats.surprisal / 2)}/100`, ''],
-          ['Answers', stats.n, ''],
-        ].map(([k, v, color]) => (
-          <div key={k} className="px-2 py-2.5">
-            <dt className="text-[11px] text-muted">{k}</dt>
-            <dd className={`mt-0.5 text-base font-semibold tabular-nums ${color}`}>{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <p className="border-t border-line pt-3 text-xs text-muted">
+        {asker} {mine ? 'earn' : 'earns'} <strong className="text-fg">{pts} pts</strong>: the more a
+        group misjudges itself, the more the asker scores. Based on {stats.n} answers.
+      </p>
     </div>
   )
 }
