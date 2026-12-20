@@ -300,8 +300,8 @@ function Result({
     <div className="animate-reveal space-y-4 text-sm">
       <div className="space-y-1">
         <p className="text-base font-semibold text-pretty">
-          The group {lean(stats.mean)}{' '}
-          <span className="text-accent tabular-nums">({fmt(stats.mean)})</span>
+          The group {lean(stats.mean)}:
+          <span className="text-accent tabular-nums"> {fmt(stats.mean)}</span>
         </p>
         <p className="text-muted">
           Guesses missed by{' '}
