@@ -50,6 +50,28 @@ export function QuickView({
 
   return (
     <div className="space-y-5 wrap-anywhere">
+      {/* Group opinion, with a small center-marked scale for context */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-linear-to-r from-accent/8 to-accent/3 px-4 py-3.5">
+        <div className="space-y-1">
+          <p className="text-base/5 font-semibold tracking-tight">
+            {unanimous ? 'It’s unanimous' : stance(stats)}.
+          </p>
+          <p className="text-[13px]/5 text-muted">
+            {unanimous ? `${stance(stats)}.` : consensus(stats.spread)}
+          </p>
+        </div>
+        <div
+          aria-hidden
+          className="relative mr-1 hidden h-1 w-20 shrink-0 rounded-full bg-accent/15 sm:block"
+        >
+          <span className="absolute -inset-y-1 left-1/2 w-px bg-accent/40" />
+          <span
+            className="absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-accent ring-4 ring-accent/10"
+            style={{ left: `${(stats.mean + 100) / 2}%` }}
+          />
+        </div>
+      </div>
+
       {/* Keep the initials aligned with the player list above the question. */}
       <div className="space-y-3">
         <div className="flex items-center gap-3">
@@ -89,28 +111,6 @@ export function QuickView({
             </p>
           </div>
         ))}
-      </div>
-
-      {/* Group opinion, with a small center-marked scale for context */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl bg-linear-to-r from-accent/8 to-accent/3 px-4 py-3.5">
-        <div className="space-y-1">
-          <p className="text-base/5 font-semibold tracking-tight">
-            {unanimous ? 'It’s unanimous' : stance(stats)}.
-          </p>
-          <p className="text-[13px]/5 text-muted">
-            {unanimous ? `${stance(stats)}.` : consensus(stats.spread)}
-          </p>
-        </div>
-        <div
-          aria-hidden
-          className="relative mr-1 hidden h-1 w-20 shrink-0 rounded-full bg-accent/15 sm:block"
-        >
-          <span className="absolute -inset-y-1 left-1/2 w-px bg-accent/40" />
-          <span
-            className="absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-accent ring-4 ring-accent/10"
-            style={{ left: `${(stats.mean + 100) / 2}%` }}
-          />
-        </div>
       </div>
     </div>
   )
