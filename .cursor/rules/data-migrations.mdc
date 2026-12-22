@@ -1,0 +1,23 @@
+---
+description: Prefer read-time fixes over rewriting stored data; back up before destructive migrations
+globs: lib/db.ts
+alwaysApply: false
+---
+
+# Data changes
+
+Stored data can't be un-rewritten. Pick the first option that works:
+
+1. **Fix it at read/display time** when possible (rounding, formatting, derived values). Do the transform in `stats()` / `getRoom()` or the UI, and leave the stored data alone. That way it's reversible with a code revert.
+2. **Migrate only when the stored meaning changes** (e.g. the scale went from -100..100 to -50..50). If the migration overwrites or drops values, its first statement backs up the affected table in the same transaction, so undoing it is just another migration:
+
+```ts
+// 3: <what changed and why>
+'CREATE TABLE IF NOT EXISTS answers_backup_3 AS SELECT * FROM answers WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE id = 3)',
+'UPDATE answers SET ... WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE id = 3)',
+'INSERT OR IGNORE INTO migrations (id) VALUES (3)',
+```
+
+Migrations live in the setup batch in `lib/db.ts`, gated on the `migrations` table. Turso rejects `PRAGMA user_version` writes, so don't use it.
+
+Before shipping a destructive migration, call out that it's destructive.
