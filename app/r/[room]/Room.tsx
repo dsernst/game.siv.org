@@ -244,20 +244,18 @@ function QuestionCard({
       {!answered && (
         <div className="space-y-5">
           <Slider label="You" value={self} onChange={setSelf} />
-          <div className="[--fill:var(--guess)]">
-            <Slider
-              label={
-                <span>
-                  Your guess for the group{' '}
-                  <span className="text-xs font-normal text-muted">
-                    · shown to everyone after reveal
-                  </span>
+          <Slider
+            label={
+              <span>
+                Your guess for the group{' '}
+                <span className="text-xs font-normal text-muted">
+                  · shown to everyone after reveal
                 </span>
-              }
-              value={guess}
-              onChange={setGuess}
-            />
-          </div>
+              </span>
+            }
+            value={guess}
+            onChange={setGuess}
+          />
         </div>
       )}
       <div className="flex items-center gap-2 border-t border-line pt-4">
@@ -300,7 +298,7 @@ function Slider({
     <label className="block space-y-2 text-sm">
       <span className="flex items-baseline justify-between font-medium">
         {label}
-        <span className="text-xs font-semibold text-(--fill,var(--accent)) tabular-nums">
+        <span className="text-xs font-semibold tabular-nums" style={{ color: tone(value) }}>
           {value}
         </span>
       </span>
@@ -311,7 +309,7 @@ function Slider({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         className="range"
-        style={{ '--pct': pos(value) } as CSSProperties}
+        style={{ '--pct': pos(value), '--fill': tone(value) } as CSSProperties}
       />
       <span className="flex justify-between text-xs text-muted">
         <span>Disagree</span>
@@ -325,6 +323,9 @@ const pct = (v: number) => (Math.max(-100, Math.min(100, v)) + 100) / 2
 const pos = (v: number) => `${pct(v)}%`
 // Keep marker labels from spilling past the card edges
 const labelPos = (v: number) => `${Math.min(88, Math.max(12, pct(v)))}%`
+// Color by strength: magenta (disagree) → accent (neutral) → teal (agree)
+const tone = (v: number) =>
+  `color-mix(in oklch, var(${v < 0 ? '--neg' : '--pos'}) ${Math.min(100, Math.abs(v))}%, var(--accent))`
 const fmt = (v: number) =>
   Math.round(v) > 0 ? `+${Math.round(v)}` : Math.round(v) < 0 ? `−${-Math.round(v)}` : '0'
 function Result({
@@ -346,17 +347,24 @@ function Result({
     <div className="animate-reveal space-y-4 text-sm">
       <div className="space-y-1">
         <p className="text-base font-semibold text-pretty">
-          {stance(stats)}:<span className="text-accent tabular-nums"> {fmt(stats.mean)}</span>
+          {stance(stats)}:
+          <span className="tabular-nums" style={{ color: tone(stats.mean) }}>
+            {' '}
+            {fmt(stats.mean)}
+          </span>
         </p>
         <p className="text-muted">
           {consensus(stats.spread)} Guesses missed by{' '}
-          <span className="font-medium text-guess tabular-nums">{Math.round(stats.surprisal)}</span>{' '}
-          on average, {verdict(stats.surprisal)}.
+          <span className="font-medium text-fg tabular-nums">{Math.round(stats.surprisal)}</span> on
+          average, {verdict(stats.surprisal)}.
         </p>
       </div>
       <div>
-        <div className="relative h-5 text-xs font-medium whitespace-nowrap text-accent tabular-nums">
-          <span className="absolute -translate-x-1/2" style={{ left: labelPos(stats.mean) }}>
+        <div className="relative h-5 text-xs font-medium whitespace-nowrap tabular-nums">
+          <span
+            className="absolute -translate-x-1/2"
+            style={{ left: labelPos(stats.mean), color: tone(stats.mean) }}
+          >
             Group {fmt(stats.mean)}
           </span>
         </div>
@@ -372,15 +380,15 @@ function Result({
             title="Where most answers fell"
           />
           <div
-            className="absolute inset-y-1 z-10 w-1 -translate-x-1/2 rounded-full bg-accent ring-2 ring-bg"
-            style={{ left: pos(stats.mean) }}
+            className="absolute inset-y-1 z-10 w-1 -translate-x-1/2 rounded-full ring-2 ring-bg"
+            style={{ left: pos(stats.mean), background: tone(stats.mean) }}
           />
           {ranked.map((id) => (
             <span
               key={id}
               title={`${names[id]} guessed ${fmt(stats.guesses[id])}`}
-              className="absolute top-1/2 grid size-6 -translate-1/2 place-items-center rounded-full bg-guess text-[10px] font-semibold text-bg uppercase ring-2 ring-bg"
-              style={{ left: pos(stats.guesses[id]) }}
+              className="absolute top-1/2 grid size-6 -translate-1/2 place-items-center rounded-full text-[10px] font-semibold text-bg uppercase ring-2 ring-bg"
+              style={{ left: pos(stats.guesses[id]), background: tone(stats.guesses[id]) }}
             >
               {names[id]?.slice(0, 1)}
             </span>
@@ -415,8 +423,9 @@ function Result({
               )}
             </span>
             <span className="text-xs text-muted tabular-nums">
-              guessed <span className="text-guess">{fmt(stats.guesses[id])}</span>, off by{' '}
-              {Math.round(miss(stats, id))}
+              guessed{' '}
+              <span style={{ color: tone(stats.guesses[id]) }}>{fmt(stats.guesses[id])}</span>, off
+              by {Math.round(miss(stats, id))}
             </span>
             <span className="ml-auto font-semibold tabular-nums">{guessPoints(stats, id)}%</span>
           </li>

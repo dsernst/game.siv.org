@@ -2,25 +2,27 @@
 
 :root {
   --bg: #f7f7fa;
-  --wash: radial-gradient(ellipse at 0% 0%, #e7ecfb 0%, transparent 55%),
+  --wash:
+    radial-gradient(ellipse at 0% 0%, #e7ecfb 0%, transparent 55%),
     radial-gradient(ellipse at 100% 100%, #fbeee6 0%, transparent 55%), var(--bg);
   --surface: rgb(255 255 255 / 0.72);
   --fg: #1c1f2e;
   --muted: #5f6577;
   --line: rgb(28 31 46 / 0.1);
   --subtle: rgb(28 31 46 / 0.045);
-  /* "Actual" (the group's real answers) and "Guessed" (what the group predicted) */
+  /* Values on the scale blend from --neg (-100) through --accent (0) to --pos (+100) */
   --accent: #4f5fd6;
   --accent-soft: #c9cff7;
-  --guess: #b84d26;
-  --guess-soft: #f6d3c3;
+  --neg: #c2348f;
+  --pos: #0e8f80;
   --shadow: 0 1px 2px rgb(28 31 46 / 0.04), 0 8px 24px -12px rgb(28 31 46 / 0.14);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #14151d;
-    --wash: radial-gradient(ellipse at 0% 0%, #1e2340 0%, transparent 55%),
+    --wash:
+      radial-gradient(ellipse at 0% 0%, #1e2340 0%, transparent 55%),
       radial-gradient(ellipse at 100% 100%, #2e2120 0%, transparent 55%), var(--bg);
     --surface: rgb(32 35 50 / 0.6);
     --fg: #e9eaf2;
@@ -29,8 +31,8 @@
     --subtle: rgb(255 255 255 / 0.05);
     --accent: #8f9bf5;
     --accent-soft: #363d7a;
-    --guess: #f29a76;
-    --guess-soft: #5e3526;
+    --neg: #ec86c8;
+    --pos: #4fd1bf;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
     color-scheme: dark;
   }
@@ -46,8 +48,6 @@
   --color-subtle: var(--subtle);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
-  --color-guess: var(--guess);
-  --color-guess-soft: var(--guess-soft);
   --shadow-card: var(--shadow);
   --animate-reveal: reveal 400ms ease-out;
 
@@ -74,7 +74,7 @@ body {
   color: var(--fg);
 }
 
-/* Range slider: center-out fill up to --pct (set inline), tinted by --fill (actual by default) */
+/* Range slider: center-out fill up to --pct (set inline), tinted by --fill (accent by default) */
 .range {
   --tone: var(--fill, var(--accent));
   appearance: none;
@@ -111,8 +111,12 @@ body {
   border-radius: 999px;
   background: #fff;
   border: 1px solid rgb(0 0 0 / 0.12);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18), 0 4px 10px -4px rgb(0 0 0 / 0.2);
-  transition: transform 150ms, box-shadow 150ms;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.18),
+    0 4px 10px -4px rgb(0 0 0 / 0.2);
+  transition:
+    transform 150ms,
+    box-shadow 150ms;
 }
 .range::-moz-range-thumb {
   width: 20px;
@@ -120,8 +124,12 @@ body {
   border-radius: 999px;
   background: #fff;
   border: 1px solid rgb(0 0 0 / 0.12);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18), 0 4px 10px -4px rgb(0 0 0 / 0.2);
-  transition: transform 150ms, box-shadow 150ms;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.18),
+    0 4px 10px -4px rgb(0 0 0 / 0.2);
+  transition:
+    transform 150ms,
+    box-shadow 150ms;
 }
 .range:active::-webkit-slider-thumb {
   transform: scale(1.1);
@@ -133,8 +141,12 @@ body {
   outline: none;
 }
 .range:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--tone);
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5px var(--tone);
 }
 .range:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--tone);
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5px var(--tone);
 }
