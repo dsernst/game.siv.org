@@ -1,18 +1,17 @@
 import { miss, type Stats } from '@/lib/game'
 
 // The average tells us which way the group leans. Both views use the same words.
-export function lean(mean: number) {
+export function stance({ mean, spread }: Stats) {
+  const subject = spread === 0 ? 'Everyone' : 'The group'
   const strength = Math.abs(mean)
-  if (strength < 5) return 'is neutral on average'
+  if (strength < 5) return spread === 0 ? 'Everyone feels neutral' : 'The average response is neutral'
   const direction = mean > 0 ? 'agrees' : 'disagrees'
-  if (strength < 15) return `slightly ${direction}`
-  if (strength < 50) return `leans toward ${mean > 0 ? 'agreement' : 'disagreement'}`
-  return `strongly ${direction}`
+  const emphasis = strength < 15 ? 'slightly ' : strength < 50 ? '' : 'strongly '
+  return `${subject} ${emphasis}${direction} with the statement`
 }
 
 // ponytail: spread describes how similar the answers were, without assuming two camps.
 function consensus(spread: number) {
-  if (spread === 0) return 'Everyone gave the same answer.'
   if (spread < 25) return 'Opinions were fairly similar.'
   if (spread < 50) return 'Opinions varied.'
   return 'Opinions were far apart.'
@@ -38,6 +37,8 @@ export function QuickView({
   me: string
   ranked: string[]
 }) {
+  const unanimous = stats.spread === 0
+
   // Share the spotlight when guesses are equally close, even on opposite sides.
   const best = miss(stats, ranked[0])
   const leaders = ranked.filter((id) => miss(stats, id) === best)
@@ -91,8 +92,10 @@ export function QuickView({
       {/* Group opinion, with a small center-marked scale for context */}
       <div className="flex items-center justify-between gap-3 rounded-2xl bg-linear-to-r from-accent/8 to-accent/3 px-4 py-3.5">
         <div className="space-y-1">
-          <p className="text-base/5 font-semibold tracking-tight">The group {lean(stats.mean)}.</p>
-          <p className="text-[13px]/5 text-muted">{consensus(stats.spread)}</p>
+          <p className="text-base/5 font-semibold tracking-tight">
+            {unanimous ? 'It’s unanimous' : stance(stats)}.
+          </p>
+          <p className="text-[13px]/5 text-muted">{unanimous ? `${stance(stats)}.` : consensus(stats.spread)}</p>
         </div>
         <div aria-hidden className="relative mr-1 hidden h-1 w-20 shrink-0 rounded-full bg-accent/15 sm:block">
           <span className="absolute -inset-y-1 left-1/2 w-px bg-accent/40" />

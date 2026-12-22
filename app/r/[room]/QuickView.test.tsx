@@ -17,8 +17,19 @@ test('QuickView separates guess accuracy, group lean and consensus', () => {
   expect(result).toContain('Almost spot on.')
   expect(result).toContain('You</strong> expected more disagreement')
   expect(result).toContain('B</strong> was way off.')
-  expect(result).toContain('The group slightly agrees.')
+  expect(result).toContain('The group slightly agrees with the statement.')
   expect(result).toContain('Opinions were fairly similar.')
+
+  const unanimous = renderToStaticMarkup(
+    <QuickView
+      names={names}
+      me="a"
+      ranked={['b', 'a', 'c']}
+      stats={stats([-100, -100, -100], { a: 0, b: -60, c: 50 })}
+    />
+  )
+  expect(unanimous).toContain('It’s unanimous.')
+  expect(unanimous).toContain('Everyone strongly disagrees with the statement.')
 
   const tie = renderToStaticMarkup(
     <QuickView

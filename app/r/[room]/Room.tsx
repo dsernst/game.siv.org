@@ -12,7 +12,7 @@ import {
   type Tally,
 } from '@/lib/game'
 import { usePlayerId, useRoom } from '@/lib/useRoom'
-import { QuickView, lean } from './QuickView'
+import { QuickView, stance } from './QuickView'
 
 type Question = RoomState['questions'][number]
 
@@ -366,7 +366,7 @@ function DetailedResults({ stats, names, me, by, ranked }: ResultProps & { ranke
     <div className="space-y-4">
       <div className="space-y-1">
         <p className="text-base font-semibold text-pretty">
-          The group {lean(stats.mean)}:
+          {stance(stats)}:
           <span className="text-accent tabular-nums"> {fmt(stats.mean)}</span>
         </p>
         <p className="text-muted">
