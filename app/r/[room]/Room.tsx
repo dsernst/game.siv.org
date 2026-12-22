@@ -311,9 +311,17 @@ function Slider({
         className="range"
         style={{ '--pct': pos(value), '--fill': tone(value) } as CSSProperties}
       />
-      <span className="flex justify-between text-xs text-muted">
-        <span>Max disagree</span>
-        <span>Max agree</span>
+      <span className="flex justify-between pb-2 text-xs/4 text-muted">
+        <span>
+          Max
+          <br />
+          disagree
+        </span>
+        <span className="text-right">
+          Max
+          <br />
+          agree
+        </span>
       </span>
     </label>
   )
@@ -394,9 +402,17 @@ function Result({
             </span>
           ))}
         </div>
-        <div className="mt-2 flex justify-between text-[11px] text-muted">
-          <span>Max disagree</span>
-          <span>Max agree</span>
+        <div className="mt-2 flex justify-between pb-2 text-[11px]/4 text-muted">
+          <span>
+            Max
+            <br />
+            disagree
+          </span>
+          <span className="text-right">
+            Max
+            <br />
+            agree
+          </span>
         </div>
       </div>
       <ol className="space-y-1.5 border-t border-line pt-3">
