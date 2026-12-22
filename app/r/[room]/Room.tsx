@@ -173,6 +173,9 @@ function JoinForm({
         if (name) onJoin(name)
       }}
     >
+      <p className="mb-4 border-b border-line pb-4 text-sm/6 text-pretty text-muted">
+        A game about reading the room. Think you know what this group really thinks? Find out.
+      </p>
       <div className="space-y-1">
         <p className="text-sm text-muted">
           Joining room <span className="font-mono">{room}</span>
