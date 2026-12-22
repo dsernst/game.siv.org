@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { primary } from '@/lib/styles'
 import { newId } from '@/lib/useRoom'
 
 export default function Home() {
@@ -11,10 +12,7 @@ export default function Home() {
       <p className="text-base/7 text-pretty text-muted sm:text-lg/8">
         A game about reading the room. Think you know what your group really thinks? Find out.
       </p>
-      <button
-        className="inline-flex h-11 w-fit items-center rounded-full bg-fg px-6 text-sm font-medium text-bg shadow-card transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer active:scale-[.95]"
-        onClick={() => router.push(`/r/${newId()}`)}
-      >
+      <button className={`${primary} w-fit`} onClick={() => router.push(`/r/${newId()}`)}>
         New room
       </button>
     </main>

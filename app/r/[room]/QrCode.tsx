@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { renderSVG } from 'uqr'
+import { focus } from '@/lib/styles'
 
 // Button that opens a fullscreen QR code of the current page URL
 export function QrCode({ room }: { room: string }) {
@@ -14,7 +15,7 @@ export function QrCode({ room }: { room: string }) {
         aria-label="Show QR code"
         // Dark-on-white card, even in dark mode: some scanners can't read inverted codes
         onClick={() => setSvg(renderSVG(location.href, { whiteColor: 'transparent' }))}
-        className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium backdrop-blur transition hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[.95]"
+        className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium backdrop-blur transition hover:bg-subtle active:scale-[.95] ${focus}`}
       >
         {/* QR icon */}
         <svg
