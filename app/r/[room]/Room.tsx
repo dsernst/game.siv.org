@@ -15,6 +15,8 @@ import {
   verdict,
 } from '@/lib/game'
 import { usePlayerId, useRoom } from '@/lib/useRoom'
+import { QrCode } from './QrCode'
+
 type Question = RoomState['questions'][number]
 
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
@@ -27,7 +29,6 @@ export function Room() {
   const { state, send } = useRoom(room)
   const me = usePlayerId()
   const [sortBy, setSortBy] = useState<'guessing' | 'asking'>('guessing')
-
   if (!me || !state) return null
   const { names, questions } = state
   const { asking, guessing } = getScores(questions)
@@ -55,11 +56,14 @@ export function Room() {
   return (
     <main className="mx-auto max-w-xl space-y-8 px-4 py-10 sm:px-6 sm:py-14">
       <header className="space-y-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">
-            Room <span className="font-mono text-muted">{room}</span>
-          </h1>
-          <p className="text-sm text-muted">Share this page&apos;s URL to invite others.</p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="text-xl font-semibold tracking-tight">
+              Room <span className="font-mono text-muted">{room}</span>
+            </h1>
+            <p className="text-sm text-muted">Share this page&apos;s URL to invite others.</p>
+          </div>
+          <QrCode room={room} />
         </div>
         <div className="overflow-hidden rounded-2xl border border-line bg-surface text-sm backdrop-blur">
           <table className="w-full">
