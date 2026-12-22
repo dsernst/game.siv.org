@@ -247,9 +247,9 @@ function QuestionCard({
           <Slider
             label={
               <span>
-                Your guess for the group{' '}
-                <span className="text-xs font-normal text-muted">
-                  · shown to everyone after reveal
+                Your guess for the group
+                <span className="block text-xs font-normal text-muted">
+                  Shown to everyone after reveal
                 </span>
               </span>
             }
