@@ -1,5 +1,14 @@
 import { expect, test } from 'bun:test'
-import { askerPoints, guessPoints, scores, stats } from './game'
+import { askerPoints, consensus, guessPoints, scores, stance, stats } from './game'
+
+test('stance and consensus wording', () => {
+  expect(stance(stats([-8, 12, 32], {}))).toBe('The group slightly agrees with the statement')
+  expect(stance(stats([-100, -100], {}))).toBe('Everyone strongly disagrees with the statement')
+  expect(stance(stats([-100, 100], {}))).toBe('The average response is neutral')
+  expect(consensus(0)).toBe('It’s unanimous.')
+  expect(consensus(16)).toBe('Opinions were fairly similar.')
+  expect(consensus(100)).toBe('Opinions were far apart.')
+})
 
 test('stats: everyone agrees but guessed the group disagrees -> max surprisal', () => {
   const s = stats([100, 100], { a: -100, b: -100 })

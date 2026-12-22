@@ -52,6 +52,28 @@ export const miss = (s: Stats, player: string) => Math.abs(s.guesses[player] - s
 // Points are 0..100 per question: guessers earn closeness, askers earn the average miss
 export const guessPoints = (s: Stats, player: string) => Math.round(100 - miss(s, player) / 2)
 export const askerPoints = (s: Stats) => Math.round(s.surprisal / 2)
+// Words for a miss on the 0..200 scale
+export const verdict = (miss: number) =>
+  miss < 20 ? 'right on' : miss < 50 ? 'close' : miss < 100 ? 'a fair bit off' : 'way off'
+
+// The average tells us which way the group leans
+export function stance({ mean, spread }: Stats) {
+  const subject = spread === 0 ? 'Everyone' : 'The group'
+  const strength = Math.abs(mean)
+  if (strength < 5)
+    return spread === 0 ? 'Everyone feels neutral' : 'The average response is neutral'
+  const direction = mean > 0 ? 'agrees' : 'disagrees'
+  const emphasis = strength < 15 ? 'slightly ' : strength < 50 ? '' : 'strongly '
+  return `${subject} ${emphasis}${direction} with the statement`
+}
+
+// spread describes how similar the answers were, without assuming two camps.
+export function consensus(spread: number) {
+  if (spread === 0) return 'It’s unanimous.'
+  if (spread < 25) return 'Opinions were fairly similar.'
+  if (spread < 50) return 'Opinions varied.'
+  return 'Opinions were far apart.'
+}
 
 export type Tally = { total: number; count: number }
 

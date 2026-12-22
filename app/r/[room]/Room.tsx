@@ -4,16 +4,17 @@ import { useParams } from 'next/navigation'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import {
   askerPoints,
+  consensus,
   guessPoints,
   miss,
   scores as getScores,
+  stance,
   type RoomState,
   type Stats,
   type Tally,
+  verdict,
 } from '@/lib/game'
 import { usePlayerId, useRoom } from '@/lib/useRoom'
-import { QuickView, stance } from './QuickView'
-
 type Question = RoomState['questions'][number]
 
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
@@ -198,9 +199,7 @@ function QuestionCard({
     <div className="space-y-1.5">
       <div className="flex items-start gap-3">
         <p className="flex-1 text-base/6 font-medium text-pretty">{q.text}</p>
-        {q.stats && (
-          <Chevron className="mt-1 group-open:rotate-180" />
-        )}
+        {q.stats && <Chevron className="mt-1 group-open:rotate-180" />}
         {q.by === me && !q.responded.length && (
           <button
             aria-label="Delete question"
@@ -328,51 +327,31 @@ const pos = (v: number) => `${pct(v)}%`
 const labelPos = (v: number) => `${Math.min(88, Math.max(12, pct(v)))}%`
 const fmt = (v: number) =>
   Math.round(v) > 0 ? `+${Math.round(v)}` : Math.round(v) < 0 ? `−${-Math.round(v)}` : '0'
-const verdict = (pts: number) =>
-  pts < 10 ? 'right on' : pts < 25 ? 'close' : pts < 50 ? 'a fair bit off' : 'way off'
-
-type ResultProps = {
+function Result({
+  stats,
+  names,
+  me,
+  by,
+}: {
   stats: Stats
   names: Record<string, string>
   me: string
   by: string
-}
-
-function Result(props: ResultProps) {
-  const { stats, names, me } = props
-  // Both views use the same order, closest guess first.
-  const ranked = Object.keys(stats.guesses).sort((a, b) => miss(stats, a) - miss(stats, b))
-  return (
-    <div className="animate-reveal space-y-1 text-sm">
-      <QuickView stats={stats} names={names} me={me} ranked={ranked} />
-
-      {/* Keep the numbers independently collapsible inside the question card. */}
-      <details className="group/numbers -mb-2">
-        <summary
-          className={`flex min-h-11 cursor-pointer list-none items-center justify-between rounded-lg text-[13px] font-medium text-muted hover:text-fg [&::-webkit-details-marker]:hidden ${focus}`}
-        >
-          Detailed results
-          <Chevron className="group-open/numbers:rotate-180" />
-        </summary>
-        <DetailedResults {...props} ranked={ranked} />
-      </details>
-    </div>
-  )
-}
-
-function DetailedResults({ stats, names, me, by, ranked }: ResultProps & { ranked: string[] }) {
+}) {
   const pts = askerPoints(stats)
+  const ranked = Object.keys(stats.guesses).sort((a, b) => miss(stats, a) - miss(stats, b))
+  // Share the spotlight when guesses are equally close, even on opposite sides.
+  const best = miss(stats, ranked[0])
   return (
-    <div className="space-y-4">
+    <div className="animate-reveal space-y-4 text-sm">
       <div className="space-y-1">
         <p className="text-base font-semibold text-pretty">
-          {stance(stats)}:
-          <span className="text-accent tabular-nums"> {fmt(stats.mean)}</span>
+          {stance(stats)}:<span className="text-accent tabular-nums"> {fmt(stats.mean)}</span>
         </p>
         <p className="text-muted">
-          Guesses missed by{' '}
+          {consensus(stats.spread)} Guesses missed by{' '}
           <span className="font-medium text-guess tabular-nums">{Math.round(stats.surprisal)}</span>{' '}
-          on average, {verdict(pts)}.
+          on average, {verdict(stats.surprisal)}.
         </p>
       </div>
       <div>
@@ -422,6 +401,18 @@ function DetailedResults({ stats, names, me, by, ranked }: ResultProps & { ranke
             <span className={id === me ? 'font-medium' : ''}>
               {names[id]}
               {id === me && ' (you)'}
+              {miss(stats, id) === best && (
+                // Crown icon
+                <svg
+                  role="img"
+                  aria-label="Closest guess"
+                  viewBox="0 0 16 16"
+                  className="ml-1 inline size-4 -translate-y-px fill-accent"
+                >
+                  <title>Closest guess</title>
+                  <path d="M2 5.5 5 8l3-4.5L11 8l3-2.5-1.25 7h-9.5z" />
+                </svg>
+              )}
             </span>
             <span className="text-xs text-muted tabular-nums">
               guessed <span className="text-guess">{fmt(stats.guesses[id])}</span>, off by{' '}
