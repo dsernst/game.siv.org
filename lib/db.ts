@@ -36,6 +36,10 @@ async function db() {
         'UPDATE answers SET self = self / 2.0 WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE id = 1)',
         'UPDATE responded SET guess = guess / 2.0 WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE id = 1)',
         'INSERT OR IGNORE INTO migrations (id) VALUES (1)',
+        // 2: halving left .5s; inputs are whole numbers, so stored values should be too
+        'UPDATE answers SET self = CAST(ROUND(self) AS INTEGER) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE id = 2)',
+        'UPDATE responded SET guess = CAST(ROUND(guess) AS INTEGER) WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE id = 2)',
+        'INSERT OR IGNORE INTO migrations (id) VALUES (2)',
       ],
       'write',
     )

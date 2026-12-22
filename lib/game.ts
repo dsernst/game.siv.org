@@ -37,8 +37,10 @@ ponytail: the group mean includes each guesser's own answer, so in small groups 
 nudge the mean toward their guess. Excluding it would require linking answers to players.
 */
 export function stats(selves: number[], guesses: Record<string, number>): Stats {
-  const mean = avg(selves)
-  const spread = Math.sqrt(avg(selves.map((x) => (x - mean) ** 2)))
+  const exact = avg(selves)
+  const mean = Math.round(exact) // So everything adds up exactly
+
+  const spread = Math.sqrt(avg(selves.map((x) => (x - exact) ** 2)))
   return {
     n: selves.length,
     mean,

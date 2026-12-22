@@ -12,16 +12,16 @@ await raw.batch([
   'CREATE TABLE answers (qid TEXT, id TEXT, self INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
   "INSERT INTO questions VALUES ('q0', 'old', 'alice', 'Old?', 0, 1)",
   "INSERT INTO responded VALUES ('q0', 'alice', -75), ('q0', 'bob', 100)",
-  "INSERT INTO answers VALUES ('q0', 'x', 100), ('q0', 'y', 40)",
+  "INSERT INTO answers VALUES ('q0', 'x', 100), ('q0', 'y', 41)",
 ])
 const { postToRoom, getRoom } = await import('./db')
 
-test('migration v1: old answers and guesses are halved, and marked done', async () => {
+test('migrations: old values halved, then rounded to whole numbers, and marked done', async () => {
   expect((await getRoom('old')).questions[0].stats).toMatchObject({
-    mean: 35,
-    guesses: { alice: -37.5, bob: 50 },
+    mean: 36,
+    guesses: { alice: -38, bob: 50 },
   })
-  expect((await raw.execute('SELECT id FROM migrations')).rows.map((r) => r.id)).toEqual([1])
+  expect((await raw.execute('SELECT id FROM migrations')).rows.map((r) => r.id)).toEqual([1, 2])
 })
 
 test('room flow: answers hidden until reveal, final, and unlinked from players', async () => {
