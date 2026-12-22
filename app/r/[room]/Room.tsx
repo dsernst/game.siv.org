@@ -318,13 +318,13 @@ function Slider({
         className="range"
         style={{ '--pct': pos(value), '--fill': tone(value) } as CSSProperties}
       />
-      <span className="flex justify-between pb-2 text-xs/4 text-muted">
-        <span className="text-(--neg) opacity-60">
+      <span className="flex justify-between pb-2 text-[11px]/3.5 opacity-60">
+        <span className="text-(--neg)">
           Max
           <br />
           disagree
         </span>
-        <span className="text-right text-(--pos) opacity-60">
+        <span className="text-right text-(--pos)">
           Max
           <br />
           agree
