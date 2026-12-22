@@ -21,7 +21,7 @@ test('migration v1: old answers and guesses are halved, and marked done', async 
     mean: 35,
     guesses: { alice: -37.5, bob: 50 },
   })
-  expect((await raw.execute('PRAGMA user_version')).rows[0].user_version).toBe(1)
+  expect((await raw.execute('SELECT id FROM migrations')).rows.map((r) => r.id)).toEqual([1])
 })
 
 test('room flow: answers hidden until reveal, final, and unlinked from players', async () => {

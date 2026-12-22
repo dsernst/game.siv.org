@@ -18,24 +18,31 @@ async function db() {
     url: process.env.TURSO_DATABASE_URL ?? `file:${process.cwd()}/local.db`,
     authToken: process.env.TURSO_AUTH_TOKEN,
   })
-  await (ready ??= client.batch(
-    [
-      'CREATE TABLE IF NOT EXISTS players (room TEXT, id TEXT, name TEXT NOT NULL, PRIMARY KEY (room, id)) WITHOUT ROWID',
-      'CREATE TABLE IF NOT EXISTS questions (id TEXT PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, revealed INTEGER NOT NULL DEFAULT 0)',
-      'CREATE INDEX IF NOT EXISTS questions_room ON questions (room)',
-      'CREATE TABLE IF NOT EXISTS responded (qid TEXT, player TEXT, guess INTEGER NOT NULL, PRIMARY KEY (qid, player)) WITHOUT ROWID',
-      'CREATE TABLE IF NOT EXISTS answers (qid TEXT, id TEXT, self INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
-      /*
-      Migrations, gated on user_version so each runs once. The batch is one transaction,
-      so concurrent cold starts can't apply one twice.
-      */
-      // v1: scale went from -100..100 to -50..50
-      'UPDATE answers SET self = self / 2.0 WHERE (SELECT user_version FROM pragma_user_version) < 1',
-      'UPDATE responded SET guess = guess / 2.0 WHERE (SELECT user_version FROM pragma_user_version) < 1',
-      'PRAGMA user_version = 1',
-    ],
-    'write',
-  ))
+  // Reset on failure so one bad cold start doesn't poison every later request
+  await (ready ??= client
+    .batch(
+      [
+        'CREATE TABLE IF NOT EXISTS players (room TEXT, id TEXT, name TEXT NOT NULL, PRIMARY KEY (room, id)) WITHOUT ROWID',
+        'CREATE TABLE IF NOT EXISTS questions (id TEXT PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, revealed INTEGER NOT NULL DEFAULT 0)',
+        'CREATE INDEX IF NOT EXISTS questions_room ON questions (room)',
+        'CREATE TABLE IF NOT EXISTS responded (qid TEXT, player TEXT, guess INTEGER NOT NULL, PRIMARY KEY (qid, player)) WITHOUT ROWID',
+        'CREATE TABLE IF NOT EXISTS answers (qid TEXT, id TEXT, self INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
+        /*
+        Migrations, gated on the migrations table so each runs once. The batch is one transaction,
+        so concurrent cold starts can't apply one twice. (Turso rejects PRAGMA user_version writes.)
+        */
+        'CREATE TABLE IF NOT EXISTS migrations (id INTEGER PRIMARY KEY)',
+        // 1: scale went from -100..100 to -50..50
+        'UPDATE answers SET self = self / 2.0 WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE id = 1)',
+        'UPDATE responded SET guess = guess / 2.0 WHERE NOT EXISTS (SELECT 1 FROM migrations WHERE id = 1)',
+        'INSERT OR IGNORE INTO migrations (id) VALUES (1)',
+      ],
+      'write',
+    )
+    .catch((e) => {
+      ready = undefined
+      throw e
+    }))
   return client
 }
 
