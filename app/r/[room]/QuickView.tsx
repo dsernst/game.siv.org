@@ -4,13 +4,14 @@ import { miss, type Stats } from '@/lib/game'
 export function stance({ mean, spread }: Stats) {
   const subject = spread === 0 ? 'Everyone' : 'The group'
   const strength = Math.abs(mean)
-  if (strength < 5) return spread === 0 ? 'Everyone feels neutral' : 'The average response is neutral'
+  if (strength < 5)
+    return spread === 0 ? 'Everyone feels neutral' : 'The average response is neutral'
   const direction = mean > 0 ? 'agrees' : 'disagrees'
   const emphasis = strength < 15 ? 'slightly ' : strength < 50 ? '' : 'strongly '
   return `${subject} ${emphasis}${direction} with the statement`
 }
 
-// ponytail: spread describes how similar the answers were, without assuming two camps.
+// spread describes how similar the answers were, without assuming two camps.
 function consensus(spread: number) {
   if (spread < 25) return 'Opinions were fairly similar.'
   if (spread < 50) return 'Opinions varied.'
@@ -83,7 +84,8 @@ export function QuickView({
               {names[id].slice(0, 1)}
             </span>
             <p className="text-sm/5 text-muted">
-              <strong className="font-semibold text-fg">{player(id)}</strong> {feedback(stats, id, me)}
+              <strong className="font-semibold text-fg">{player(id)}</strong>{' '}
+              {feedback(stats, id, me)}
             </p>
           </div>
         ))}
@@ -95,9 +97,14 @@ export function QuickView({
           <p className="text-base/5 font-semibold tracking-tight">
             {unanimous ? 'It’s unanimous' : stance(stats)}.
           </p>
-          <p className="text-[13px]/5 text-muted">{unanimous ? `${stance(stats)}.` : consensus(stats.spread)}</p>
+          <p className="text-[13px]/5 text-muted">
+            {unanimous ? `${stance(stats)}.` : consensus(stats.spread)}
+          </p>
         </div>
-        <div aria-hidden className="relative mr-1 hidden h-1 w-20 shrink-0 rounded-full bg-accent/15 sm:block">
+        <div
+          aria-hidden
+          className="relative mr-1 hidden h-1 w-20 shrink-0 rounded-full bg-accent/15 sm:block"
+        >
           <span className="absolute -inset-y-1 left-1/2 w-px bg-accent/40" />
           <span
             className="absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-accent ring-4 ring-accent/10"
