@@ -25,6 +25,14 @@ async function db() {
       'CREATE INDEX IF NOT EXISTS questions_room ON questions (room)',
       'CREATE TABLE IF NOT EXISTS responded (qid TEXT, player TEXT, guess INTEGER NOT NULL, PRIMARY KEY (qid, player)) WITHOUT ROWID',
       'CREATE TABLE IF NOT EXISTS answers (qid TEXT, id TEXT, self INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
+      /*
+      Migrations, gated on user_version so each runs once. The batch is one transaction,
+      so concurrent cold starts can't apply one twice.
+      */
+      // v1: scale went from -100..100 to -50..50
+      'UPDATE answers SET self = self / 2.0 WHERE (SELECT user_version FROM pragma_user_version) < 1',
+      'UPDATE responded SET guess = guess / 2.0 WHERE (SELECT user_version FROM pragma_user_version) < 1',
+      'PRAGMA user_version = 1',
     ],
     'write',
   ))

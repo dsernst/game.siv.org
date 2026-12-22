@@ -1,4 +1,4 @@
-// Answers use a -100 (disagree) .. 100 (agree) scale.
+// Answers use a -50 (max disagree) .. 50 (max agree) scale.
 
 export type Action =
   | { type: 'join'; player: string; name: string }
@@ -31,7 +31,7 @@ export type RoomState = {
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 
 /*
-Surprisal = average distance between each player's guess and where the group actually is, 0..200.
+Surprisal = average distance between each player's guess and where the group actually is, 0..100.
 Averaging each miss (not the miss of the average guess) so opposite misses can't cancel out.
 ponytail: the group mean includes each guesser's own answer, so in small groups a player can
 nudge the mean toward their guess. Excluding it would require linking answers to players.
@@ -50,28 +50,28 @@ export function stats(selves: number[], guesses: Record<string, number>): Stats 
 
 export const miss = (s: Stats, player: string) => Math.abs(s.guesses[player] - s.mean)
 // Points are 0..100 per question: guessers earn closeness, askers earn the average miss
-export const guessPoints = (s: Stats, player: string) => Math.round(100 - miss(s, player) / 2)
-export const askerPoints = (s: Stats) => Math.round(s.surprisal / 2)
-// Words for a miss on the 0..200 scale
+export const guessPoints = (s: Stats, player: string) => Math.round(100 - miss(s, player))
+export const askerPoints = (s: Stats) => Math.round(s.surprisal)
+// Words for a miss on the 0..100 scale
 export const verdict = (miss: number) =>
-  miss < 20 ? 'right on' : miss < 50 ? 'close' : miss < 100 ? 'a fair bit off' : 'way off'
+  miss < 10 ? 'right on' : miss < 25 ? 'close' : miss < 50 ? 'a fair bit off' : 'way off'
 
 // The average tells us which way the group leans
 export function stance({ mean, spread }: Stats) {
   const subject = spread === 0 ? 'Everyone' : 'The group'
   const strength = Math.abs(mean)
-  if (strength < 5)
+  if (strength < 2.5)
     return spread === 0 ? 'Everyone feels neutral' : 'The average response is neutral'
   const direction = mean > 0 ? 'agrees' : 'disagrees'
-  const emphasis = strength < 15 ? 'slightly ' : strength < 50 ? '' : 'strongly '
+  const emphasis = strength < 7.5 ? 'slightly ' : strength < 25 ? '' : 'strongly '
   return `${subject} ${emphasis}${direction} with the statement`
 }
 
 // spread describes how similar the answers were, without assuming two camps.
 export function consensus(spread: number) {
   if (spread === 0) return 'It’s unanimous.'
-  if (spread < 25) return 'Opinions were fairly similar.'
-  if (spread < 50) return 'Opinions varied.'
+  if (spread < 12.5) return 'Opinions were fairly similar.'
+  if (spread < 25) return 'Opinions varied.'
   return 'Opinions were far apart.'
 }
 

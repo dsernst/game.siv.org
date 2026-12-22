@@ -22,7 +22,7 @@ const str = (v: unknown, max: number) =>
   typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : fail('Invalid input')
 
 const score = (v: unknown) =>
-  Number.isInteger(v) && Math.abs(v as number) <= 100 ? (v as number) : fail('Invalid input')
+  Number.isInteger(v) && Math.abs(v as number) <= 50 ? (v as number) : fail('Invalid input')
 
 function parseAction(b: { [k: string]: unknown } | null): Action {
   if (!b) return fail('Invalid input')

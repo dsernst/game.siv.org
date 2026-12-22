@@ -304,28 +304,28 @@ function Slider({
       </span>
       <input
         type="range"
-        min={-100}
-        max={100}
+        min={-50}
+        max={50}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         className="range"
         style={{ '--pct': pos(value), '--fill': tone(value) } as CSSProperties}
       />
       <span className="flex justify-between text-xs text-muted">
-        <span>Disagree</span>
-        <span>Agree</span>
+        <span>Max disagree</span>
+        <span>Max agree</span>
       </span>
     </label>
   )
 }
 
-const pct = (v: number) => (Math.max(-100, Math.min(100, v)) + 100) / 2
+const pct = (v: number) => Math.max(-50, Math.min(50, v)) + 50
 const pos = (v: number) => `${pct(v)}%`
 // Keep marker labels from spilling past the card edges
 const labelPos = (v: number) => `${Math.min(88, Math.max(12, pct(v)))}%`
 // Color by strength: magenta (disagree) → accent (neutral) → teal (agree)
 const tone = (v: number) =>
-  `color-mix(in oklch, var(${v < 0 ? '--neg' : '--pos'}) ${Math.min(100, Math.abs(v))}%, var(--accent))`
+  `color-mix(in oklch, var(${v < 0 ? '--neg' : '--pos'}) ${Math.min(100, Math.abs(v) * 2)}%, var(--accent))`
 const fmt = (v: number) =>
   Math.round(v) > 0 ? `+${Math.round(v)}` : Math.round(v) < 0 ? `−${-Math.round(v)}` : '0'
 function Result({
@@ -395,8 +395,8 @@ function Result({
           ))}
         </div>
         <div className="mt-2 flex justify-between text-[11px] text-muted">
-          <span>Disagree</span>
-          <span>Agree</span>
+          <span>Max disagree</span>
+          <span>Max agree</span>
         </div>
       </div>
       <ol className="space-y-1.5 border-t border-line pt-3">

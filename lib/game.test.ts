@@ -2,24 +2,24 @@ import { expect, test } from 'bun:test'
 import { askerPoints, consensus, guessPoints, scores, stance, stats } from './game'
 
 test('stance and consensus wording', () => {
-  expect(stance(stats([-8, 12, 32], {}))).toBe('The group slightly agrees with the statement')
-  expect(stance(stats([-100, -100], {}))).toBe('Everyone strongly disagrees with the statement')
-  expect(stance(stats([-100, 100], {}))).toBe('The average response is neutral')
+  expect(stance(stats([-4, 6, 16], {}))).toBe('The group slightly agrees with the statement')
+  expect(stance(stats([-50, -50], {}))).toBe('Everyone strongly disagrees with the statement')
+  expect(stance(stats([-50, 50], {}))).toBe('The average response is neutral')
   expect(consensus(0)).toBe('It’s unanimous.')
-  expect(consensus(16)).toBe('Opinions were fairly similar.')
-  expect(consensus(100)).toBe('Opinions were far apart.')
+  expect(consensus(8)).toBe('Opinions were fairly similar.')
+  expect(consensus(50)).toBe('Opinions were far apart.')
 })
 
 test('stats: everyone agrees but guessed the group disagrees -> max surprisal', () => {
-  const s = stats([100, 100], { a: -100, b: -100 })
-  expect(s).toEqual({ n: 2, mean: 100, spread: 0, guesses: { a: -100, b: -100 }, surprisal: 200 })
+  const s = stats([50, 50], { a: -50, b: -50 })
+  expect(s).toEqual({ n: 2, mean: 50, spread: 0, guesses: { a: -50, b: -50 }, surprisal: 100 })
   expect(guessPoints(s, 'a')).toBe(0)
   expect(askerPoints(s)).toBe(100)
 })
 
 test('stats: opposite misses do not cancel out', () => {
-  const s = stats([0, 0], { a: -60, b: 60 })
-  expect(s.surprisal).toBe(60)
+  const s = stats([0, 0], { a: -30, b: 30 })
+  expect(s.surprisal).toBe(30)
   expect(guessPoints(s, 'a')).toBe(70)
   expect(askerPoints(s)).toBe(30)
 })
@@ -33,7 +33,7 @@ test('scores: asking and guessing tallied separately', () => {
     stats: s,
   })
   const { asking, guessing } = scores([
-    q('a', stats([50, 50], { a: 50, b: 10 })),
+    q('a', stats([25, 25], { a: 25, b: 5 })),
     q('a', stats([0, 0], { b: 0 })),
     q('b', null),
   ])

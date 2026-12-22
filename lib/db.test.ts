@@ -1,8 +1,28 @@
+import { createClient } from '@libsql/client'
 import { expect, test } from 'bun:test'
 import { tmpdir } from 'os'
 
 process.env.TURSO_DATABASE_URL = `file:${tmpdir()}/game-test-${Date.now()}.db`
+
+// A revealed question saved before the v1 migration, on the old -100..100 scale
+const raw = createClient({ url: process.env.TURSO_DATABASE_URL })
+await raw.batch([
+  'CREATE TABLE questions (id TEXT PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, revealed INTEGER NOT NULL DEFAULT 0)',
+  'CREATE TABLE responded (qid TEXT, player TEXT, guess INTEGER NOT NULL, PRIMARY KEY (qid, player)) WITHOUT ROWID',
+  'CREATE TABLE answers (qid TEXT, id TEXT, self INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
+  "INSERT INTO questions VALUES ('q0', 'old', 'alice', 'Old?', 0, 1)",
+  "INSERT INTO responded VALUES ('q0', 'alice', -75), ('q0', 'bob', 100)",
+  "INSERT INTO answers VALUES ('q0', 'x', 100), ('q0', 'y', 40)",
+])
 const { postToRoom, getRoom } = await import('./db')
+
+test('migration v1: old answers and guesses are halved, and marked done', async () => {
+  expect((await getRoom('old')).questions[0].stats).toMatchObject({
+    mean: 35,
+    guesses: { alice: -37.5, bob: 50 },
+  })
+  expect((await raw.execute('PRAGMA user_version')).rows[0].user_version).toBe(1)
+})
 
 test('room flow: answers hidden until reveal, final, and unlinked from players', async () => {
   const r = 'test'
@@ -11,7 +31,7 @@ test('room flow: answers hidden until reveal, final, and unlinked from players',
   await postToRoom(r, { type: 'question', player: 'alice', text: 'X?' })
   const qid = (await getRoom(r)).questions[0].id
 
-  await postToRoom(r, { type: 'answer', player: 'bob', qid, self: 80, guess: -80 })
+  await postToRoom(r, { type: 'answer', player: 'bob', qid, self: 40, guess: -40 })
   await expect(
     postToRoom(r, { type: 'answer', player: 'bob', qid, self: 0, guess: 0 }),
   ).rejects.toThrow('Already answered')
@@ -19,7 +39,7 @@ test('room flow: answers hidden until reveal, final, and unlinked from players',
     'Need at least 2',
   )
 
-  await postToRoom(r, { type: 'answer', player: 'alice', qid, self: 60, guess: -60 })
+  await postToRoom(r, { type: 'answer', player: 'alice', qid, self: 30, guess: -30 })
   const before = (await getRoom(r)).questions[0]
   expect(before.responded.sort()).toEqual(['alice', 'bob'])
   expect(before.stats).toBeNull()
@@ -27,9 +47,9 @@ test('room flow: answers hidden until reveal, final, and unlinked from players',
   await postToRoom(r, { type: 'reveal', player: 'bob', qid })
   expect((await getRoom(r)).questions[0].stats).toMatchObject({
     n: 2,
-    mean: 70,
-    guesses: { alice: -60, bob: -80 },
-    surprisal: 140,
+    mean: 35,
+    guesses: { alice: -30, bob: -40 },
+    surprisal: 70,
   })
   await expect(
     postToRoom(r, { type: 'answer', player: 'carol', qid, self: 0, guess: 0 }),
