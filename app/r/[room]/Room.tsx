@@ -243,14 +243,21 @@ function QuestionCard({
 
       {!answered && (
         <div className="space-y-5">
-          <Slider label="You" value={self} onChange={setSelf} />
           <Slider
             label={
               <span>
-                Your guess for the group
-                <span className="block text-xs font-normal text-muted">
-                  Shown to everyone after reveal
-                </span>
+                Your feelings
+                <span className="block text-xs font-normal text-muted">Stays private</span>
+              </span>
+            }
+            value={self}
+            onChange={setSelf}
+          />
+          <Slider
+            label={
+              <span>
+                Guess the group avg
+                <span className="block text-xs font-normal text-muted">Public after reveal</span>
               </span>
             }
             value={guess}
