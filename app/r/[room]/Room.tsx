@@ -299,7 +299,7 @@ function Slider({
       <span className="flex items-baseline justify-between font-medium">
         {label}
         <span className="text-xs font-semibold tabular-nums" style={{ color: tone(value) }}>
-          {value}
+          {fmt(value)}
         </span>
       </span>
       <input
