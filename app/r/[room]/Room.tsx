@@ -409,17 +409,9 @@ function Result({
             </span>
           ))}
         </div>
-        <div className="mt-2 flex justify-between pb-2 text-[11px]/4 text-muted">
-          <span className="text-(--neg) opacity-60">
-            Max
-            <br />
-            disagree
-          </span>
-          <span className="text-right text-(--pos) opacity-60">
-            Max
-            <br />
-            agree
-          </span>
+        <div className="mt-2 flex justify-between pb-2 text-[11px]/4 text-muted -mx-2">
+          <span className="text-(--neg) opacity-60">-50</span>
+          <span className="text-right text-(--pos) opacity-60">+50</span>
         </div>
       </div>
       <ol className="space-y-1.5 border-t border-line pt-3">
