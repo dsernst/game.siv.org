@@ -373,11 +373,7 @@ function Result({
             {fmt(stats.mean)}
           </span>
         </p>
-        <p className="text-muted">
-          {consensus(stats.spread)} Guesses missed by{' '}
-          <span className="font-medium text-fg tabular-nums">{Math.round(stats.surprisal)}</span> on
-          average, {verdict(stats.surprisal)}.
-        </p>
+        <p className="text-muted">{consensus(stats.spread)}</p>
       </div>
       <div>
         <div className="relative h-5 text-xs font-medium whitespace-nowrap tabular-nums">
@@ -452,9 +448,9 @@ function Result({
         ))}
       </ol>
       <p className="border-t border-line pt-3 text-xs text-muted">
-        {by === me ? 'You earn' : `${names[by]} earns`}{' '}
-        <strong className="text-fg">{pts} asking pts</strong>: the further off the guesses, the more
-        the asker scores. Based on {stats.n} answers.
+        Guesses missed by {pts} on average ({verdict(stats.surprisal)}), so{' '}
+        {by === me ? 'you earn' : `${names[by]} earns`}{' '}
+        <strong className="text-fg">{pts} asking pts</strong>.
       </p>
     </div>
   )
