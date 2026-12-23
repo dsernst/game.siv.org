@@ -24,6 +24,38 @@ export const fonts = Promise.all([
 ])
 export const bold = fonts.then((f) => parse(new Uint8Array(f[1].data).buffer))
 
+export type Question = { at: number; name: string; text: string }
+
+export const ago = (ms: number) => {
+  const m = Math.round((Date.now() - ms) / 60000)
+  if (m < 1) return 'Just now'
+  if (m < 60) return `${m}m ago`
+  if (m < 1440) return `${Math.round(m / 60)}h ago`
+  return `${Math.round(m / 1440)}d ago`
+}
+
+// The card's two lines. Without a question it's the generic card, also used for the homepage.
+export const lines = (q?: Question) =>
+  q
+    ? { top: `${ago(q.at)}, ${q.name} asked:`, text: q.text }
+    : { top: 'A game about reading the room', text: 'Think you know how this group really feels?' }
+
+// Realistic and worst cases: og.test.ts checks their fit, /og-preview shows them for visual review
+const minutesAgo = (m: number) => Date.now() - m * 60000
+
+export const samples: Record<string, Question | undefined> = {
+  generic: undefined,
+  short: { at: minutesAgo(4320), name: 'Sam', text: 'Is pineapple on pizza good?' },
+  // Overflowed the bottom of the card in Signal under the old char-count sizing
+  wrapsOddly: {
+    at: minutesAgo(1320),
+    name: 'A',
+    text: 'It’s better to have a home that offers everything you need to live and everything you want to enjoy life, rather than one you have to leave to find those things elsewhere.',
+  },
+  // Questions are capped at 300 chars, names at 40 (app/api/rooms/[room]/route.ts)
+  longest: { at: minutesAgo(1320), name: 'W'.repeat(40), text: 'Wwwww '.repeat(50).slice(0, 300) },
+}
+
 // Greedy word wrap like the renderer's, measured with the bold font (slightly wider than regular, so conservative)
 export function lineCount(f: Font, text: string, px: number) {
   const max = size.width - 2 * pad - 8 // small margin for renderer rounding

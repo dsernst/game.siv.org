@@ -1,9 +1,12 @@
+import { samples } from '@/lib/og'
 import { card } from '../r/[room]/opengraph-image'
 
 // Dev-only playground for the link preview card. In prod it'd let anyone mint images on our domain.
 export async function GET(req: Request) {
   if (process.env.NODE_ENV === 'production') return new Response('Not found', { status: 404 })
   const p = new URL(req.url).searchParams
+  const sample = p.get('sample')
+  if (sample !== null) return card(samples[sample])
   if (p.has('img')) {
     const text = p.get('text')?.trim()
     return card(
@@ -34,4 +37,14 @@ const page = `<!doctype html>
     document.oninput = render
     render()
   </script>
+
+  <h2 style="margin: 32px 0 0">Test samples (lib/og.ts)</h2>
+  ${Object.keys(samples)
+    .map(
+      (key) => `<figure style="margin: 0">
+    <figcaption style="color: #666; margin-bottom: 6px">${key}</figcaption>
+    <img src="?sample=${key}" width="600" height="315" style="border-radius: 12px; box-shadow: 0 2px 12px #0003">
+  </figure>`,
+    )
+    .join('\n  ')}
 </body>`

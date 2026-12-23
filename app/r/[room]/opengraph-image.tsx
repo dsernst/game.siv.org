@@ -1,18 +1,10 @@
 import { ImageResponse } from 'next/og'
 import { connection } from 'next/server'
 import { getRoom } from '@/lib/db'
-import { bold, fit, fonts, gap, lineHeight, pad, size } from '@/lib/og'
+import { ago, bold, fit, fonts, gap, lineHeight, lines, pad, size, type Question } from '@/lib/og'
 
 export { size }
 export const contentType = 'image/png'
-
-const ago = (ms: number) => {
-  const m = Math.round((Date.now() - ms) / 60000)
-  if (m < 1) return 'Just now'
-  if (m < 60) return `${m}m ago`
-  if (m < 1440) return `${Math.round(m / 60)}h ago`
-  return `${Math.round(m / 1440)}d ago`
-}
 
 /* NOTE
 iMessage caches image-previews per URL, so a re-sent link can be stale.
@@ -26,9 +18,8 @@ export default async function Image({ params }: { params: Promise<{ room: string
 }
 
 // Without a question it's the generic card, also used for the homepage
-export async function card(q?: { at: number; name: string; text: string }) {
-  const top = q ? `${ago(q.at)}, ${q.name} asked:` : 'A game about reading the room'
-  const text = q?.text ?? 'Think you know how this group really feels?'
+export async function card(q?: Question) {
+  const { top, text } = lines(q)
   // Longer questions shrink to fit
   const px = fit(await bold, top, text)
 
@@ -61,7 +52,7 @@ export async function card(q?: { at: number; name: string; text: string }) {
             &nbsp;asked:
           </>
         ) : (
-          'A game about reading the room'
+          top
         )}
       </div>
       <div
