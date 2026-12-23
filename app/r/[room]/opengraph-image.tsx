@@ -21,6 +21,8 @@ const font = async (weight: 400 | 700) => {
   const url = css.match(/src: url\((.+?)\) format\('truetype'\)/)?.[1]
   return { name: 'Jakarta', weight, data: await fetch(url!).then((r) => r.arrayBuffer()) }
 }
+// ponytail: fetched once per server instance, so a failed fetch sticks (default font) until a cold start
+const fonts = Promise.all([font(400), font(700)]).catch(() => undefined)
 
 /* NOTE
 iMessage caches image-previews per URL, so a re-sent link can be stale.
@@ -28,12 +30,13 @@ Can bust by sharing the link with a query like ?q=<question count>. */
 
 export default async function Image({ params }: { params: Promise<{ room: string }> }) {
   await connection()
-  const [{ names, questions }, fonts] = await Promise.all([
-    getRoom((await params).room),
-    Promise.all([font(400), font(700)]).catch(() => undefined),
-  ])
+  const { names, questions } = await getRoom((await params).room)
   const q = questions.at(-1)
+  return card(q && { at: q.at, name: names[q.by] ?? 'someone', text: q.text })
+}
 
+// Without a question it's the generic card, also used for the homepage
+export async function card(q?: { at: number; name: string; text: string }) {
   return new ImageResponse(
     <div
       style={{
@@ -52,7 +55,7 @@ export default async function Image({ params }: { params: Promise<{ room: string
       <div style={{ display: 'flex', fontSize: 40, color: '#5f6577' }}>
         {q ? (
           <>
-            {ago(q.at)},&nbsp;<b style={{ color: '#1c1f2e' }}>{names[q.by] ?? 'someone'}</b>
+            {ago(q.at)},&nbsp;<b style={{ color: '#1c1f2e' }}>{q.name}</b>
             &nbsp;asked:
           </>
         ) : (
@@ -70,6 +73,6 @@ export default async function Image({ params }: { params: Promise<{ room: string
         {q?.text ?? 'Think you know what this group really thinks?'}
       </div>
     </div>,
-    { ...size, fonts },
+    { ...size, fonts: await fonts },
   )
 }
