@@ -43,7 +43,7 @@ const { useHint, setHint } = (() => {
     useSyncExternalStore(
       subscribe,
       () => localStorage.getItem(HINT_KEY),
-      // Unknown on the server, so render nothing rather than guess
+      // Unknown on the server, so don't guess
       () => undefined,
     )
   return { useHint, setHint }
@@ -70,12 +70,13 @@ export function Login() {
     return () => unsubscribe?.()
   }, [loggedInAs])
 
-  if (loggedInAs === undefined) return null
+  const loadingLoginState = loggedInAs === undefined
 
   if (!loggedInAs)
     return (
       <form
-        className={`flex max-w-sm flex-col gap-2 ${fadeIn}`}
+        inert={loadingLoginState}
+        className={`flex max-w-sm flex-col gap-2 transition-opacity duration-500 ${loadingLoginState ? 'opacity-0' : ''}`}
         onSubmit={async (e) => {
           e.preventDefault()
           if (busy) return
@@ -145,7 +146,8 @@ export function Login() {
     )
 
   return (
-    <p className={`text-sm text-muted ${fadeIn}`}>
+    // ponytail: min-h roughly matches the form to avoid a shift. Drop once the rooms list lives here
+    <p className={`min-h-18 text-sm text-muted ${fadeIn}`}>
       Logged in as {loggedInAs}{' '}
       <button
         type="button"

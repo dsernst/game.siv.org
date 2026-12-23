@@ -17,10 +17,7 @@ export default function Home() {
         New room
       </button>
       <div className="mt-4 border-t border-line pt-6">
-        {/* min-h matches the login form, so the page doesn't shift when it appears */}
-        <div className="min-h-18">
-          <Login />
-        </div>
+        <Login />
       </div>
     </main>
   )
