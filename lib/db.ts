@@ -188,7 +188,7 @@ async function apply(tx: Transaction, room: string, a: Action) {
     return run('UPDATE questions SET revealed = 1 WHERE id = ?', a.qid)
   }
 
-  // Answers are final: allowing edits would require linking answer to player
+  // Answers are final for now. Edits are possible without linking, see "Editable answers" in PRIVACY.md
   const already = await run('SELECT 1 FROM responded WHERE qid = ? AND player = ?', a.qid, a.player)
   if (already.rows.length) fail('Already answered')
   await run('INSERT INTO responded (qid, player, guess) VALUES (?, ?, ?)', a.qid, a.player, a.guess)

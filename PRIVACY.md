@@ -21,7 +21,7 @@ Each round, every player privately answers a statement (-100 disagree .. 100 agr
 
    The guess lives only on `responded`, never in `answers`, or matching it would reveal whose answer is whose. `answers` has no player column, no timestamp, and no rowid (`WITHOUT ROWID`, keyed by a random UUID). So rows sit in random order, not insertion order, and can't be matched back to `responded`.
 
-3. **No differencing over time.** Aggregates are only shown once, at reveal, and answers are frozen after that. Nobody can watch the average move as each person answers. That's also why **answers are final**: editing one would require linking it back to its author.
+3. **No differencing over time.** Aggregates are only shown once, at reveal, and answers are frozen after that. Nobody can watch the average move as each person answers. **Answers are final** (for now, see [Editable answers](#design-notes-for-possible-privacy-protecting-editable-answers)).
 
 4. **Reveal requires ≥ 2 answers.**
 
@@ -39,3 +39,15 @@ All of the logic is in two short files:
 - [`app/api/rooms/[room]/route.ts`](app/api/rooms/[room]/route.ts): input validation
 
 [`lib/db.test.ts`](lib/db.test.ts) checks these rules end to end: no aggregate before reveal, no second answer, no reveal with fewer than 2 answers, and no answers after reveal.
+
+
+## Design Notes for Possible Privacy-Protecting Editable answers
+
+Not built yet, but possible without the stored data linking an answer to its author:
+
+- On submit, the client makes a random secret, keeps it in IndexedDB, and the server stores `answers.id = sha256(secret)` instead of a random UUID. No schema change.
+- To edit/delete, the client sends the secret; the server matches `WHERE qid = ? AND id = sha256(?)`. Hashed so a DB leak can't be used to edit.
+- Same trust model as submit: the request is authenticated as the player, so an honest server just doesn't log the pairing.
+- Block after reveal (already enforced by the `revealed` check)— guesses should always only be before reveals.
+- Delete-to-re-answer also needs to delete that player's `responded` row (and guess) in the same request.
+- Lost IndexedDB / other device = that answer can't be edited. Acceptable.
