@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { primary } from '@/lib/styles'
 import { newId } from '@/lib/useRoom'
+import { Login } from './Login'
 
 export default function Home() {
   const router = useRouter()
@@ -15,6 +16,9 @@ export default function Home() {
       <button className={`${primary} w-fit`} onClick={() => router.push(`/r/${newId()}`)}>
         New room
       </button>
+      <div className="mt-4 border-t border-line pt-6">
+        <Login />
+      </div>
     </main>
   )
 }
