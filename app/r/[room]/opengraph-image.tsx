@@ -45,14 +45,14 @@ export async function card(q?: { at: number; name: string; text: string }) {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
-        padding: 80,
-        gap: 32,
+        padding: 64,
+        gap: 28,
         background: 'linear-gradient(135deg, #e7ecfb, #f7f7fa 55%, #fbeee6)',
         color: '#1c1f2e',
         fontFamily: 'Jakarta',
       }}
     >
-      <div style={{ display: 'flex', fontSize: 40, color: '#5f6577' }}>
+      <div style={{ display: 'flex', fontSize: 52, color: '#5f6577' }}>
         {q ? (
           <>
             {ago(q.at)},&nbsp;<b style={{ color: '#1c1f2e' }}>{q.name}</b>
@@ -65,7 +65,16 @@ export async function card(q?: { at: number; name: string; text: string }) {
       <div
         style={{
           display: 'flex',
-          fontSize: q && q.text.length > 120 ? 52 : 68,
+          fontSize:
+            !q || q.text.length <= 60
+              ? 96
+              : q.text.length <= 120
+                ? 80
+                : q.text.length <= 200
+                  ? 64
+                  : q.text.length <= 250
+                    ? 52
+                    : 46,
           fontWeight: 700,
           lineHeight: 1.2,
         }}
