@@ -34,13 +34,11 @@ Goal: log in to one account and see _all_ the rooms you're in.
 - **Upgrade from guest:** on login, every guest row with this browser's `player-id` gets linked to the account. Rows already linked to a _different_ account are skipped.
 - **New device:** after logging in, rooms you're already in recognize you through the account. No retyping your name.
 
+- **Logout:** applies to the whole device and doesn't remove you from any room. Your rows stay linked to your account, and logging back in on any device brings them back. This browser stops acting as you: in your rooms it shows the join screen, with your name locked. Logout signs out of Firebase and deletes `player-id` from `localStorage`, so the next person on the device doesn't hold your id. A new id is only created if someone joins as a guest.
+
 ### Done
 
 - Player ids are 16 bytes (128 bits), so collisions can't cause accidental claims during upgrade. Room ids stay 6 bytes. Old 48-bit player ids still work.
-
-## Proposed, not yet decided
-
-- **Logout:** account rows stay locked. The browser goes back to guest mode with a fresh `player-id`.
 
 ## Later
 
