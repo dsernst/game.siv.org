@@ -6,7 +6,7 @@ const budget = size.height - 2 * pad
 
 // [top line, headline]: realistic and worst cases for the link preview card
 const cases: Record<string, [string, string]> = {
-  generic: ['A game about reading the room', 'Think you know what this group really thinks?'],
+  generic: ['A game about reading the room', 'Think you know how this group really feels?'],
   short: ['3d ago, Sam asked:', 'Is pineapple on pizza good?'],
   // Overflowed the bottom of the card in Signal under the old char-count sizing
   wrapsOddly: [

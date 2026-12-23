@@ -28,7 +28,7 @@ export default async function Image({ params }: { params: Promise<{ room: string
 // Without a question it's the generic card, also used for the homepage
 export async function card(q?: { at: number; name: string; text: string }) {
   const top = q ? `${ago(q.at)}, ${q.name} asked:` : 'A game about reading the room'
-  const text = q?.text ?? 'Think you know what this group really thinks?'
+  const text = q?.text ?? 'Think you know how this group really feels?'
   // Longer questions shrink to fit
   const px = fit(await bold, top, text)
 

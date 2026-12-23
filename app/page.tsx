@@ -10,7 +10,7 @@ export default function Home() {
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 px-6 py-16">
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">game.siv.org</h1>
       <p className="text-base/7 text-pretty text-muted sm:text-lg/8">
-        A game about reading the room. Think you know what your group really thinks? Find out.
+        A game about reading the room. Think you know how your group really feels? Find out.
       </p>
       <button className={`${primary} w-fit`} onClick={() => router.push(`/r/${newId()}`)}>
         New room
