@@ -12,6 +12,14 @@ Goal: log in to one account and see _all_ the rooms you're in.
 ### Login
 
 - SMS. Lower friction than email (no app switching). Passkeys were considered and may come later.
+- **Firebase phone auth.** Account id is the Firebase `uid`. The client sends the ID token in a header, and the server verifies it with `jose`. No `accounts` table or session table of our own until we need one, e.g. for notification settings. Lazy-load the Firebase client (~100KB plus a reCAPTCHA) so guests don't pay for it.
+- **Phone number:** only stored in Firebase, never shown to other players.
+- **Where login appears:**
+  - Inside a room, as a guest nudge: "You're a guest. Anyone could use your name. Log in to lock it and see all your rooms."
+  - On the homepage, which shows your rooms list once you're logged in.
+  - On the join screen, before picking a name.
+  - On the join screen, when you click a name that's account-locked.
+- **Joining a new room while logged in:** you still pick a name, pre-filled with the last one you used.
 
 ### Data model
 
@@ -32,12 +40,7 @@ Goal: log in to one account and see _all_ the rooms you're in.
 
 ## Proposed, not yet decided
 
-- **Firebase phone auth.** Account id is the Firebase `uid`. The client sends the ID token in a header, and the server verifies it with `jose`. No `accounts` table or session table of our own until we need one, e.g. for notification settings. Lazy-load the Firebase client (~100KB plus a reCAPTCHA) so guests don't pay for it.
-- **Where login appears:** inside a room ("You're a guest. Anyone could use your name. Log in to lock it and see all your rooms."), and on the homepage, which shows your rooms list once you're logged in.
-- **Joining a new room while logged in:** you still pick a name, pre-filled with the last one you used.
 - **Logout:** account rows stay locked. The browser goes back to guest mode with a fresh `player-id`.
-- **Phone number:** only stored in Firebase, never shown to other players.
-- **`PRIVACY.md`:** one line saying accounts link a phone number to the rooms you're in. Answers stay unlinkable either way.
 
 ## Later
 
