@@ -22,6 +22,10 @@ const font = async (weight: 400 | 700) => {
   return { name: 'Jakarta', weight, data: await fetch(url!).then((r) => r.arrayBuffer()) }
 }
 
+/* NOTE
+iMessage caches image-previews per URL, so a re-sent link can be stale.
+Can bust by sharing the link with a query like ?q=<question count>. */
+
 export default async function Image({ params }: { params: Promise<{ room: string }> }) {
   await connection()
   const [{ names, questions }, fonts] = await Promise.all([
