@@ -37,6 +37,16 @@ export default async function Image({ params }: { params: Promise<{ room: string
 
 // Without a question it's the generic card, also used for the homepage
 export async function card(q?: { at: number; name: string; text: string }) {
+  const len = q?.text.length ?? 0
+  // [max chars, font size]: longer questions shrink to fit
+  const maxCharsToFontSize = [
+    [60, 96],
+    [120, 80],
+    [200, 64],
+    [250, 52],
+  ]
+  const headline = maxCharsToFontSize.find(([max]) => len <= max)?.[1] ?? 46
+
   return new ImageResponse(
     <div
       style={{
@@ -52,7 +62,7 @@ export async function card(q?: { at: number; name: string; text: string }) {
         fontFamily: 'Jakarta',
       }}
     >
-      <div style={{ display: 'flex', fontSize: 52, color: '#5f6577' }}>
+      <div style={{ display: 'flex', fontSize: Math.min(64, headline), color: '#4a5063' }}>
         {q ? (
           <>
             {ago(q.at)},&nbsp;<b style={{ color: '#1c1f2e' }}>{q.name}</b>
@@ -65,16 +75,7 @@ export async function card(q?: { at: number; name: string; text: string }) {
       <div
         style={{
           display: 'flex',
-          fontSize:
-            !q || q.text.length <= 60
-              ? 96
-              : q.text.length <= 120
-                ? 80
-                : q.text.length <= 200
-                  ? 64
-                  : q.text.length <= 250
-                    ? 52
-                    : 46,
+          fontSize: headline,
           fontWeight: 700,
           lineHeight: 1.2,
         }}
