@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { Action, RoomState } from './game'
 
 // Not crypto.randomUUID(): it's missing on plain-http LAN addresses (phones hitting a dev laptop)
-export const newId = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
+export const newId = (bytes = 6) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) =>
     b.toString(16).padStart(2, '0'),
   ).join('')
 
@@ -50,7 +50,7 @@ export function useRoom(room: string) {
 // Persistent identity (per browser), so you can come back to a room later
 const getPlayerId = () => {
   let me = localStorage.getItem('player-id')
-  if (!me) localStorage.setItem('player-id', (me = newId()))
+  if (!me) localStorage.setItem('player-id', (me = newId(16)))
   return me
 }
 const noSubscribe = () => () => {}
