@@ -49,6 +49,8 @@ const { useHint, setHint } = (() => {
   return { useHint, setHint }
 })()
 
+const fadeIn = 'transition-opacity duration-500 starting:opacity-0' // Fade in after hydration
+
 export function Login() {
   const loggedInAs = useHint()
   const [step, setStep] = useState<'phone' | 'code'>('phone')
@@ -73,7 +75,7 @@ export function Login() {
   if (!loggedInAs)
     return (
       <form
-        className="flex max-w-sm flex-col gap-2"
+        className={`flex max-w-sm flex-col gap-2 ${fadeIn}`}
         onSubmit={async (e) => {
           e.preventDefault()
           if (busy) return
@@ -143,7 +145,7 @@ export function Login() {
     )
 
   return (
-    <p className="text-sm text-muted">
+    <p className={`text-sm text-muted ${fadeIn}`}>
       Logged in as {loggedInAs}{' '}
       <button
         type="button"
