@@ -12,7 +12,7 @@ Goal: log in to one account and see _all_ the rooms you're in.
 ### Login
 
 - SMS. Lower friction than email (no app switching). Passkeys were considered and may come later.
-- **Firebase phone auth.** Account id is the Firebase `uid`. The client sends the ID token in a header, and the server verifies it with `jose`. No `accounts` table or session table of our own until we need one, e.g. for notification settings. Lazy-load the Firebase client (~100KB plus a reCAPTCHA) so guests don't pay for it.
+- **Firebase phone auth.** Account id is the Firebase `uid`. The client sends the ID token in a header, and the server verifies it with `jose`. No session table of our own. Lazy-load the Firebase client (~100KB plus a reCAPTCHA) so guests don't pay for it.
 - **Phone number:** only stored in Firebase, never shown to other players.
 - **Where login appears:**
   - Inside a room, as a guest nudge: "You're a guest. Anyone could use your name. Log in to lock it and see all your rooms."
@@ -23,16 +23,17 @@ Goal: log in to one account and see _all_ the rooms you're in.
 
 ### Data model
 
-- Add an `account` column to `players`. One account links many `(room, player id)` rows.
+- New `accounts (uid PRIMARY KEY, player UNIQUE)` table. Each account has **one player id, the same on every device and in every room**. `players` is unchanged.
+- Someone in two of your rooms could inspect the player_ids to tell you're the same person even under different names. That's acceptable, and we don't claim to prevent it.
 - Names stay per room (`players.name`), so one account can use different names with different groups.
 - Player ids stay public (they're sent to everyone in a room via `getRoom`). The account session, not the player id, is what proves identity. So we _don't_ need the `id = hash(secret)` split.
 
 ### Rules
 
-- **Your rooms:** `SELECT room, name FROM players WHERE account = <session account>`. It's gated by the session only, so a leaked player id reveals nothing.
-- **No impersonation:** if a player row has an `account`, acting as that player requires the matching session. Name-reclaim on the join screen skips account-linked rows. Guest rows behave exactly as today.
-- **Upgrade from guest:** on login, every guest row with this browser's `player-id` gets linked to the account. Rows already linked to a _different_ account are skipped.
-- **New device:** after logging in, rooms you're already in recognize you through the account. No retyping your name.
+- **Your rooms:** `SELECT room, name FROM players WHERE id = <account's player>`. It's gated by the session only, so a leaked player id reveals nothing.
+- **No impersonation:** any action as a player id that's in `accounts` requires a matching ID token. That includes joining a new room, so a guest can't reuse your id. Name-reclaim on the join screen skips those rows. Guest rows behave exactly as today.
+- **First login (upgrade from guest):** the account's player id becomes this browser's current `player-id`, so all its guest rooms are linked right away without rewriting anything.
+- **Logging in on another device:** the device switches its `player-id` to the account's id, and its guest rows are rewritten to that id, the same way name-reclaim does it. If both devices had joined the same room, the two players merge and the older row wins. Rooms you're already in then recognize you, with no retyping your name. `getRoom` is unchanged.
 
 - **Logout:** applies to the whole device and doesn't remove you from any room. Your rows stay linked to your account, and logging back in on any device brings them back. This browser stops acting as you: in your rooms it shows the join screen, with your name locked. Logout signs out of Firebase and deletes `player-id` from `localStorage`, so the next person on the device doesn't hold your id. A new id is only created if someone joins as a guest.
 
