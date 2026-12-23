@@ -23,6 +23,7 @@ export type RoomState = {
     id: string
     by: string
     text: string
+    at: number
     responded: string[]
     stats: Stats | null
   }[]

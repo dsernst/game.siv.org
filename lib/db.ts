@@ -62,7 +62,7 @@ export async function getRoom(room: string): Promise<RoomState> {
     [
       { sql: 'SELECT id, name FROM players WHERE room = ?', args: [room] },
       {
-        sql: 'SELECT id, author, text, revealed FROM questions WHERE room = ? ORDER BY at',
+        sql: 'SELECT id, author, text, at, revealed FROM questions WHERE room = ? ORDER BY at',
         args: [room],
       },
       {
@@ -87,6 +87,7 @@ export async function getRoom(room: string): Promise<RoomState> {
         id: String(q.id),
         by: String(q.author),
         text: String(q.text),
+        at: Number(q.at),
         responded: who.map((r) => String(r.player)),
         // Guesses stay hidden until reveal too, so they can't sway anyone still answering
         stats: q.revealed

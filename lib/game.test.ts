@@ -29,6 +29,7 @@ test('scores: asking and guessing tallied separately', () => {
     id: by,
     by,
     text: '',
+    at: 0,
     responded: [],
     stats: s,
   })
