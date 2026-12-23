@@ -113,16 +113,49 @@ export async function postToRoom(room: string, action: Action) {
 async function apply(tx: Transaction, room: string, a: Action) {
   const run = (sql: string, ...args: (string | number)[]) => tx.execute({ sql, args })
 
-  if (a.type === 'join')
+  const joined = (await run('SELECT 1 FROM players WHERE room = ? AND id = ?', room, a.player)).rows
+    .length
+
+  if (a.type === 'join') {
+    /*
+    Joining with a name already in the room reclaims that player (e.g. after incognito or cleared
+    storage) by moving their history onto this browser's id.
+    ponytail: anyone can claim any name, and two people can't share one. Upgrade path is real auth.
+    */
+    const prev = joined
+      ? undefined
+      : (
+          await run(
+            'SELECT id FROM players WHERE room = ? AND name = ? COLLATE NOCASE',
+            room,
+            a.name,
+          )
+        ).rows[0]?.id
+    if (prev) {
+      const old = String(prev)
+      await run('UPDATE players SET id = ? WHERE room = ? AND id = ?', a.player, room, old)
+      await run(
+        'UPDATE questions SET author = ? WHERE room = ? AND author = ?',
+        a.player,
+        room,
+        old,
+      )
+      await run(
+        'UPDATE responded SET player = ? WHERE player = ? AND qid IN (SELECT id FROM questions WHERE room = ?)',
+        a.player,
+        old,
+        room,
+      )
+    }
     return run(
       'INSERT OR REPLACE INTO players (room, id, name) VALUES (?, ?, ?)',
       room,
       a.player,
       a.name,
     )
+  }
 
-  const joined = await run('SELECT 1 FROM players WHERE room = ? AND id = ?', room, a.player)
-  if (!joined.rows.length) fail('Join the room first')
+  if (!joined) fail('Join the room first')
 
   if (a.type === 'question')
     return run(

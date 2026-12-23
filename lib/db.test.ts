@@ -56,6 +56,23 @@ test('room flow: answers hidden until reveal, final, and unlinked from players',
   ).rejects.toThrow()
 })
 
+test('rejoin: same name (any case) reclaims the player and their history', async () => {
+  const r = 'rejoin'
+  await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice' })
+  await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob' })
+  await postToRoom(r, { type: 'question', player: 'alice', text: 'X?' })
+  const qid = (await getRoom(r)).questions[0].id
+  await postToRoom(r, { type: 'answer', player: 'alice', qid, self: 0, guess: 0 })
+
+  await postToRoom(r, { type: 'join', player: 'alice2', name: 'alice' })
+  const room = await getRoom(r)
+  expect(room.names).toEqual({ alice2: 'alice', bob: 'Bob' })
+  expect(room.questions[0]).toMatchObject({ by: 'alice2', responded: ['alice2'] })
+  await expect(
+    postToRoom(r, { type: 'answer', player: 'alice2', qid, self: 0, guess: 0 }),
+  ).rejects.toThrow('Already answered')
+})
+
 test('delete: only the asker, only before anyone answers', async () => {
   const r = 'del'
   await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice' })

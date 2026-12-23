@@ -1,4 +1,4 @@
-import { field, primary } from '@/lib/styles'
+import { field, focus, primary } from '@/lib/styles'
 
 export function JoinScreen({
   room,
@@ -35,9 +35,11 @@ export function JoinScreen({
         <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
           Already here:
           {names.map((name, i) => (
-            <span
+            <button
+              type="button"
               key={i}
-              className="inline-flex items-center gap-1.5 rounded-full bg-subtle py-0.5 pr-2.5 pl-0.5 text-fg"
+              onClick={() => onJoin(name)}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-subtle py-0.5 pr-2.5 pl-0.5 text-fg transition hover:opacity-80 ${focus}`}
             >
               <span
                 aria-hidden
@@ -46,7 +48,7 @@ export function JoinScreen({
                 {name.slice(0, 1)}
               </span>
               {name}
-            </span>
+            </button>
           ))}
         </div>
       ) : (
