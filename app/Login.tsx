@@ -1,7 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import type { ConfirmationResult } from 'firebase/auth'
+import { useEffect, useState } from 'react'
 import { field, primary } from '@/lib/styles'
+
+// Dynamic import keeps Firebase (~100KB) out of the initial bundle
+const firebase = () => import('@/lib/firebase')
 
 // US default: bare 10 digits → +1…; anything starting with + is left alone
 const toE164 = (raw: string) => {
@@ -18,16 +22,29 @@ const formatUS = (raw: string) => {
   return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
 }
 
-// ponytail: stubs so the UI can be iterated on before Firebase is wired up
-const sendCode = (phone: string) => new Promise((r) => setTimeout(r, 600, phone))
-const verifyCode = (code: string) =>
-  new Promise((r, reject) => setTimeout(() => (code === '000000' ? reject() : r(code)), 600))
-
 export function Login() {
   const [step, setStep] = useState<'phone' | 'code' | 'done'>('phone')
   const [phone, setPhone] = useState('')
+  const [confirmation, setConfirmation] = useState<ConfirmationResult>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  /*
+  Firebase keeps you logged in across reloads, so check on mount.
+  ponytail: loads Firebase on every homepage visit, and the form shows briefly before
+  "Logged in" appears. Upgrade path: a localStorage hint to skip both for guests.
+  */
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined
+    firebase().then(({ onUser }) => {
+      unsubscribe = onUser((user) => {
+        if (!user?.phoneNumber) return
+        setPhone(formatUS(user.phoneNumber.replace(/^\+1(?=\d{10}$)/, '')))
+        setStep('done')
+      })
+    })
+    return () => unsubscribe?.()
+  }, [])
 
   if (step !== 'done')
     return (
@@ -35,19 +52,21 @@ export function Login() {
         className="flex max-w-sm flex-col gap-2"
         onSubmit={async (e) => {
           e.preventDefault()
+          if (busy) return
           const value = (e.currentTarget.elements.namedItem('value') as HTMLInputElement).value
           setBusy(true)
           setError('')
           try {
             if (step === 'phone') {
-              await sendCode(toE164(value))
+              setConfirmation(await (await firebase()).sendCode(toE164(value)))
               setPhone(value)
               setStep('code')
             } else {
-              await verifyCode(value.trim())
+              await confirmation!.confirm(value.trim())
               setStep('done')
             }
-          } catch {
+          } catch (err) {
+            console.error(err)
             setError(step === 'phone' ? 'Couldn’t send a code. Check the number?' : 'Wrong code')
           } finally {
             setBusy(false)
@@ -105,7 +124,8 @@ export function Login() {
       <button
         type="button"
         className="ml-1 cursor-pointer text-xs underline"
-        onClick={() => {
+        onClick={async () => {
+          await (await firebase()).logOut()
           setPhone('')
           setStep('phone')
         }}

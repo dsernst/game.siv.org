@@ -13,6 +13,7 @@ Goal: log in to one account and see _all_ the rooms you're in.
 
 - SMS. Lower friction than email (no app switching). Passkeys were considered and may come later.
 - **Firebase phone auth.** Account id is the Firebase `uid`. The client sends the ID token in a header, and the server verifies it with `jose`. No session table of our own. Lazy-load the Firebase client (~100KB plus a reCAPTCHA) so guests don't pay for it.
+- **One Firebase project (`game-siv-org`) for dev and prod.** Its web config is public, so it's hardcoded in `lib/firebase.ts`. Dev skips reCAPTCHA and only accepts Firebase test numbers, so it never sends real texts.
 - **Phone number:** only stored in Firebase, never shown to other players.
 - **Where login appears:**
   - Inside a room, as a guest nudge: "You're a guest. Anyone could use your name. Log in to lock it and see all your rooms."
