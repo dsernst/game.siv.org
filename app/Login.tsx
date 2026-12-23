@@ -1,7 +1,7 @@
 'use client'
 
 import type { ConfirmationResult } from 'firebase/auth'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { field, primary } from '@/lib/styles'
 
 // Dynamic import keeps Firebase (~100KB) out of the initial bundle
@@ -22,31 +22,55 @@ const formatUS = (raw: string) => {
   return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
 }
 
+// Minimize hydration flash
+const { useHint, setHint } = (() => {
+  /* Firebase keeps you logged in across reloads, but checking takes a moment. A localStorage
+  hint (the logged-in phone number) shows "Logged in" instantly, and lets guests skip
+  loading Firebase at all. Firebase then confirms in the background, e.g. if the session expired. */
+
+  const HINT_KEY = 'logged-in-as'
+  const listeners = new Set<() => void>()
+  const setHint = (phone: string | null) => {
+    if (phone) localStorage.setItem(HINT_KEY, phone)
+    else localStorage.removeItem(HINT_KEY)
+    listeners.forEach((l) => l())
+  }
+  const subscribe = (l: () => void) => {
+    listeners.add(l)
+    return () => void listeners.delete(l)
+  }
+  const useHint = () =>
+    useSyncExternalStore(
+      subscribe,
+      () => localStorage.getItem(HINT_KEY),
+      // Unknown on the server, so render nothing rather than guess
+      () => undefined,
+    )
+  return { useHint, setHint }
+})()
+
 export function Login() {
-  const [step, setStep] = useState<'phone' | 'code' | 'done'>('phone')
+  const loggedInAs = useHint()
+  const [step, setStep] = useState<'phone' | 'code'>('phone')
   const [phone, setPhone] = useState('')
   const [confirmation, setConfirmation] = useState<ConfirmationResult>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  /*
-  Firebase keeps you logged in across reloads, so check on mount.
-  ponytail: loads Firebase on every homepage visit, and the form shows briefly before
-  "Logged in" appears. Upgrade path: a localStorage hint to skip both for guests.
-  */
   useEffect(() => {
+    if (!loggedInAs) return
     let unsubscribe: (() => void) | undefined
     firebase().then(({ onUser }) => {
       unsubscribe = onUser((user) => {
-        if (!user?.phoneNumber) return
-        setPhone(formatUS(user.phoneNumber.replace(/^\+1(?=\d{10}$)/, '')))
-        setStep('done')
+        if (!user) setHint(null)
       })
     })
     return () => unsubscribe?.()
-  }, [])
+  }, [loggedInAs])
 
-  if (step !== 'done')
+  if (loggedInAs === undefined) return null
+
+  if (!loggedInAs)
     return (
       <form
         className="flex max-w-sm flex-col gap-2"
@@ -63,7 +87,7 @@ export function Login() {
               setStep('code')
             } else {
               await confirmation!.confirm(value.trim())
-              setStep('done')
+              setHint(phone)
             }
           } catch (err) {
             console.error(err)
@@ -120,12 +144,13 @@ export function Login() {
 
   return (
     <p className="text-sm text-muted">
-      Logged in as {phone}{' '}
+      Logged in as {loggedInAs}{' '}
       <button
         type="button"
         className="ml-1 cursor-pointer text-xs underline"
         onClick={async () => {
           await (await firebase()).logOut()
+          setHint(null)
           setPhone('')
           setStep('phone')
         }}
