@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og'
 import { connection } from 'next/server'
+import { parse, type Font } from 'opentype.js'
 import { getRoom } from '@/lib/db'
 
 export const size = { width: 1200, height: 630 }
@@ -23,6 +24,49 @@ const font = async (weight: 400 | 700) => {
 }
 // ponytail: fetched once per server instance, so a failed fetch sticks (default font) until a cold start
 const fonts = Promise.all([font(400), font(700)]).catch(() => undefined)
+const bold = fonts.then((f) => f && parse(f[1].data))
+
+const pad = 64
+const gap = 28
+const lineHeight = 1.2
+
+// Greedy word wrap like the renderer's, measured with the bold font (slightly wider than regular, so conservative)
+function lineCount(f: Font, text: string, px: number) {
+  const max = size.width - 2 * pad - 8 // small margin for renderer rounding
+  const space = f.getAdvanceWidth(' ', px)
+  let lines = 1
+  let x = 0
+  for (const word of text.split(/\s+/)) {
+    const w = f.getAdvanceWidth(word, px)
+    if (x && x + space + w > max) [lines, x] = [lines + 1, w]
+    else x += (x ? space : 0) + w
+  }
+  return lines
+}
+
+// Binary search for the largest px in [lo, hi] that passes ok (ok is monotonic: bigger text never fits better)
+function largest(lo: number, hi: number, ok: (px: number) => boolean) {
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (ok(mid)) lo = mid
+    else hi = mid - 1
+  }
+  return lo
+}
+
+/*
+Font sizes for the top line (kept to one line, so long names shrink it rather than wrap)
+and the headline (largest that fits the card's height with the top line).
+*/
+function fit(f: Font | undefined, top: string, text: string) {
+  if (!f) return { top: 40, headline: 46 } // fallback font can't be measured; these fit even 300 chars
+  const topMax = largest(20, 64, (px) => lineCount(f, top, px) === 1)
+  const headline = largest(32, 96, (px) => {
+    const t = Math.min(topMax, px)
+    return t * lineHeight + gap + lineCount(f, text, px) * px * lineHeight <= size.height - 2 * pad
+  })
+  return { top: Math.min(topMax, headline), headline }
+}
 
 /* NOTE
 iMessage caches image-previews per URL, so a re-sent link can be stale.
@@ -37,15 +81,10 @@ export default async function Image({ params }: { params: Promise<{ room: string
 
 // Without a question it's the generic card, also used for the homepage
 export async function card(q?: { at: number; name: string; text: string }) {
-  const len = q?.text.length ?? 0
-  // [max chars, font size]: longer questions shrink to fit
-  const maxCharsToFontSize = [
-    [60, 96],
-    [120, 80],
-    [200, 64],
-    [250, 52],
-  ]
-  const headline = maxCharsToFontSize.find(([max]) => len <= max)?.[1] ?? 46
+  const top = q ? `${ago(q.at)}, ${q.name} asked:` : 'A game about reading the room'
+  const text = q?.text ?? 'Think you know what this group really thinks?'
+  // Longer questions shrink to fit
+  const px = fit(await bold, top, text)
 
   return new ImageResponse(
     <div
@@ -55,14 +94,21 @@ export async function card(q?: { at: number; name: string; text: string }) {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
-        padding: 64,
-        gap: 28,
+        padding: pad,
+        gap,
         background: 'linear-gradient(135deg, #e7ecfb, #f7f7fa 55%, #fbeee6)',
         color: '#1c1f2e',
         fontFamily: 'Jakarta',
       }}
     >
-      <div style={{ display: 'flex', fontSize: Math.min(64, headline), color: '#4a5063' }}>
+      <div
+        style={{
+          display: 'flex',
+          fontSize: px.top,
+          lineHeight,
+          color: '#4a5063',
+        }}
+      >
         {q ? (
           <>
             {ago(q.at)},&nbsp;<b style={{ color: '#1c1f2e' }}>{q.name}</b>
@@ -75,12 +121,12 @@ export async function card(q?: { at: number; name: string; text: string }) {
       <div
         style={{
           display: 'flex',
-          fontSize: headline,
+          fontSize: px.headline,
           fontWeight: 700,
-          lineHeight: 1.2,
+          lineHeight,
         }}
       >
-        {q?.text ?? 'Think you know what this group really thinks?'}
+        {text}
       </div>
     </div>,
     { ...size, fonts: await fonts },
