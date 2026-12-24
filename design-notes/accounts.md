@@ -24,7 +24,8 @@ Goal: log in to one account and see _all_ the rooms you're in.
 
 ### Data model
 
-- New `accounts (uid PRIMARY KEY, player UNIQUE)` table. Each account has **one player id, the same on every device and in every room**. `players` is unchanged.
+- `accounts (id PRIMARY KEY, firebase_uid UNIQUE, secret_hash, created_at)` table: one row per player id, for facts about the id itself (later e.g. notification channels). Guest accounts have no `firebase_uid`; logged-in accounts do. Each account has **one player id, the same on every device and in every room**.
+- `players` (one row per room per player) gains `joined_at`.
 - Someone in two of your rooms could inspect the player_ids to tell you're the same person even under different names. That's acceptable, and we don't claim to prevent it.
 - Names stay per room (`players.name`), so one account can use different names with different groups.
 - Player ids stay public (they're sent to everyone in a room via `getRoom`). The account session, not the player id, is what proves identity. So we _don't_ need the `id = hash(secret)` split.
@@ -32,11 +33,22 @@ Goal: log in to one account and see _all_ the rooms you're in.
 ### Rules
 
 - **Your rooms:** `SELECT room, name FROM players WHERE id = <account's player>`. It's gated by the session only, so a leaked player id reveals nothing.
-- **No impersonation:** any action as a player id that's in `accounts` requires a matching ID token. That includes joining a new room, so a guest can't reuse your id. Name-reclaim on the join screen skips those rows. Guest rows behave exactly as today.
+- **No impersonation:** any action as a player id with a `firebase_uid` requires a matching ID token. That includes joining a new room, so a guest can't reuse your id. Name-reclaim on the join screen skips those rows. Guest rows behave exactly as today.
 - **First login (upgrade from guest):** the account's player id becomes this browser's current `player-id`, so all its guest rooms are linked right away without rewriting anything.
 - **Logging in on another device:** the device switches its `player-id` to the account's id, and its guest rows are rewritten to that id, the same way name-reclaim does it. If both devices had joined the same room, that room is skipped: the account keeps its player, and the device's duplicate guest player stays as is (merging two histories, e.g. both answered the same question, isn't worth the complexity). Intentional simplification: revisit if it ever becomes a problem. Rooms you're already in then recognize you, with no retyping your name. `getRoom` is unchanged.
 
 - **Logout:** applies to the whole device and doesn't remove you from any room. Your rows stay linked to your account, and logging back in on any device brings them back. This browser stops acting as you: in your rooms it shows the join screen, with your name locked. Logout signs out of Firebase and deletes `player-id` from `localStorage`, so the next person on the device doesn't hold your id. A new id is only created if someone joins as a guest.
+
+### Guest secrets (claiming protection)
+
+Player ids are public, so linking a device can't trust the guest id it sends. Otherwise any logged-in user could claim another guest's rooms.
+
+- Each browser keeps a random `player-secret` next to its `player-id`. Joining a room sends it, and the server stores its hash in `accounts` if that id has no row yet.
+- `linkDevice` only claims a guest id's rooms if the secret matches its `secret_hash`, or if the id has no `accounts` row (legacy guests from before this shipped, i.e. our beta testers, who stay claimable).
+- A legacy guest who joins any room afterwards gets a row, and is protected from then on.
+- Reclaiming a name moves the row onto the reclaiming browser's id (which has its own secret), and keeps the original `joined_at`.
+- Hashed secret rather than an asymmetric key: the threat is public ids, which this fully covers. Hashing on the server also keeps plain-http LAN testing working (`crypto.subtle` needs https).
+- Only linking checks the secret. Ordinary guest actions in a room stay unverified, as before.
 
 ### Done
 
