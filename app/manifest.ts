@@ -9,6 +9,6 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: '#f7f7fa',
     theme_color: '#4f5fd6',
     // Rings sit inside Android's maskable safe zone (inner 80% circle)
-    icons: [{ src: '/icon', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
+    icons: [{ src: '/icon', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
   }
 }
