@@ -8,10 +8,10 @@ process.env.TURSO_DATABASE_URL = `file:${tmpdir()}/game-test-${Date.now()}.db`
 const raw = createClient({ url: process.env.TURSO_DATABASE_URL })
 await raw.batch([
   'CREATE TABLE questions (id TEXT PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, revealed INTEGER NOT NULL DEFAULT 0)',
-  'CREATE TABLE responded (qid TEXT, player TEXT, guess INTEGER NOT NULL, PRIMARY KEY (qid, player)) WITHOUT ROWID',
+  'CREATE TABLE responded (qid TEXT, player TEXT, guess INTEGER NOT NULL, at INTEGER, PRIMARY KEY (qid, player)) WITHOUT ROWID',
   'CREATE TABLE answers (qid TEXT, id TEXT, self INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
   "INSERT INTO questions VALUES ('q0', 'old', 'alice', 'Old?', 0, 1)",
-  "INSERT INTO responded VALUES ('q0', 'alice', -75), ('q0', 'bob', 100)",
+  "INSERT INTO responded (qid, player, guess) VALUES ('q0', 'alice', -75), ('q0', 'bob', 100)",
   "INSERT INTO answers VALUES ('q0', 'x', 100), ('q0', 'y', 41)",
 ])
 const { postToRoom, getRoom } = await import('./db')
