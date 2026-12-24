@@ -34,3 +34,9 @@ export function sendCode(phone: string) {
 
 export const onUser = (cb: (user: User | null) => void) => onAuthStateChanged(auth, cb)
 export const logOut = () => signOut(auth)
+
+// Waits for Firebase to restore a saved login first
+export const idToken = async () => {
+  await auth.authStateReady()
+  return auth.currentUser?.getIdToken()
+}

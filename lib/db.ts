@@ -27,6 +27,8 @@ async function db() {
         'CREATE INDEX IF NOT EXISTS questions_room ON questions (room)',
         'CREATE TABLE IF NOT EXISTS responded (qid TEXT, player TEXT, guess INTEGER NOT NULL, PRIMARY KEY (qid, player)) WITHOUT ROWID',
         'CREATE TABLE IF NOT EXISTS answers (qid TEXT, id TEXT, self INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
+        // One player id per account, shared by all its devices and rooms. See design-notes/accounts.md
+        'CREATE TABLE IF NOT EXISTS accounts (uid TEXT PRIMARY KEY, player TEXT UNIQUE NOT NULL) WITHOUT ROWID',
         /*
         Migrations, gated on the migrations table so each runs once. The batch is one transaction,
         so concurrent cold starts can't apply one twice. (Turso rejects PRAGMA user_version writes.)
@@ -101,18 +103,43 @@ export async function getRoom(room: string): Promise<RoomState> {
   }
 }
 
-export async function postToRoom(room: string, action: Action) {
+const runner =
+  (tx: Transaction) =>
+  (sql: string, ...args: (string | number)[]) =>
+    tx.execute({ sql, args })
+type Run = ReturnType<typeof runner>
+
+// One write transaction: commits if fn succeeds, always closes
+async function write<T>(fn: (run: Run) => Promise<T>) {
   const tx = await (await db()).transaction('write')
   try {
-    await apply(tx, room, action)
+    const result = await fn(runner(tx))
     await tx.commit()
+    return result
   } finally {
     tx.close()
   }
 }
 
-async function apply(tx: Transaction, room: string, a: Action) {
-  const run = (sql: string, ...args: (string | number)[]) => tx.execute({ sql, args })
+export const postToRoom = (room: string, action: Action, uid?: string) =>
+  write((run) => apply(run, room, action, uid))
+
+// Moves a player's history in one room onto another id
+async function movePlayer(run: Run, room: string, from: string, to: string) {
+  await run('UPDATE players SET id = ? WHERE room = ? AND id = ?', to, room, from)
+  await run('UPDATE questions SET author = ? WHERE room = ? AND author = ?', to, room, from)
+  await run(
+    'UPDATE responded SET player = ? WHERE player = ? AND qid IN (SELECT id FROM questions WHERE room = ?)',
+    to,
+    from,
+    room,
+  )
+}
+
+async function apply(run: Run, room: string, a: Action, uid?: string) {
+  // Account players are locked: acting as one needs that account's login
+  const owner = (await run('SELECT uid FROM accounts WHERE player = ?', a.player)).rows[0]?.uid
+  if (owner && owner !== uid) fail('Log in to play as this player')
 
   const joined = (await run('SELECT 1 FROM players WHERE room = ? AND id = ?', room, a.player)).rows
     .length
@@ -121,33 +148,20 @@ async function apply(tx: Transaction, room: string, a: Action) {
     /*
     Joining with a name already in the room reclaims that player (e.g. after incognito or cleared
     storage) by moving their history onto this browser's id.
-    ponytail: anyone can claim any name, and two people can't share one. Upgrade path is real auth.
+    ponytail: anyone can claim any guest's name, and two people can't share one. Account players
+    are locked instead.
     */
     const prev = joined
       ? undefined
       : (
           await run(
-            'SELECT id FROM players WHERE room = ? AND name = ? COLLATE NOCASE',
+            'SELECT id, id IN (SELECT player FROM accounts) AS locked FROM players WHERE room = ? AND name = ? COLLATE NOCASE',
             room,
             a.name,
           )
-        ).rows[0]?.id
-    if (prev) {
-      const old = String(prev)
-      await run('UPDATE players SET id = ? WHERE room = ? AND id = ?', a.player, room, old)
-      await run(
-        'UPDATE questions SET author = ? WHERE room = ? AND author = ?',
-        a.player,
-        room,
-        old,
-      )
-      await run(
-        'UPDATE responded SET player = ? WHERE player = ? AND qid IN (SELECT id FROM questions WHERE room = ?)',
-        a.player,
-        old,
-        room,
-      )
-    }
+        ).rows[0]
+    if (prev?.locked) fail('That name belongs to a logged-in player')
+    if (prev) await movePlayer(run, room, String(prev.id), a.player)
     return run(
       'INSERT OR REPLACE INTO players (room, id, name) VALUES (?, ?, ?)',
       room,
@@ -199,3 +213,39 @@ async function apply(tx: Transaction, room: string, a: Action) {
     a.self,
   )
 }
+
+/*
+Called on login (and each logged-in homepage visit). Links this device's guest id to the account,
+and returns the account's player id (which the device switches to) plus all its rooms.
+*/
+export const linkDevice = (uid: string, device: string) =>
+  write(async (run) => {
+    const deviceLocked =
+      !!device && (await run('SELECT 1 FROM accounts WHERE player = ?', device)).rows.length > 0
+    let player = (await run('SELECT player FROM accounts WHERE uid = ?', uid)).rows[0]?.player as
+      string | undefined
+
+    if (!player) {
+      // First login: this device's guest id becomes the account's, so its rooms link as-is
+      player = device && !deviceLocked ? device : crypto.randomUUID()
+      await run('INSERT INTO accounts (uid, player) VALUES (?, ?)', uid, player)
+    } else if (device && device !== player && !deviceLocked) {
+      /*
+      Another device: move its guest rooms onto the account. Rooms the account is already in are
+      skipped, leaving that duplicate guest player as is rather than merging two histories.
+      */
+      const { rows } = await run(
+        'SELECT room FROM players WHERE id = ? AND room NOT IN (SELECT room FROM players WHERE id = ?)',
+        device,
+        player,
+      )
+      for (const r of rows) await movePlayer(run, String(r.room), device, player)
+    }
+
+    // Most recently active first
+    const { rows } = await run(
+      'SELECT room, name FROM players p WHERE id = ? ORDER BY (SELECT max(at) FROM questions WHERE room = p.room) DESC',
+      player,
+    )
+    return { player, rooms: rows.map((r) => ({ room: String(r.room), name: String(r.name) })) }
+  })

@@ -1,8 +1,10 @@
 'use client'
 
 import type { ConfirmationResult } from 'firebase/auth'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { field, primary } from '@/lib/styles'
+import { setHint, useHint } from '@/lib/useRoom'
 
 // Dynamic import keeps Firebase (~100KB) out of the initial bundle
 const firebase = () => import('@/lib/firebase')
@@ -22,32 +24,20 @@ const formatUS = (raw: string) => {
   return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
 }
 
-// Minimize hydration flash
-const { useHint, setHint } = (() => {
-  /* Firebase keeps you logged in across reloads, but checking takes a moment. A localStorage
-  hint (the logged-in phone number) shows "Logged in" instantly, and lets guests skip
-  loading Firebase at all. Firebase then confirms in the background, e.g. if the session expired. */
-
-  const HINT_KEY = 'logged-in-as'
-  const listeners = new Set<() => void>()
-  const setHint = (phone: string | null) => {
-    if (phone) localStorage.setItem(HINT_KEY, phone)
-    else localStorage.removeItem(HINT_KEY)
-    listeners.forEach((l) => l())
-  }
-  const subscribe = (l: () => void) => {
-    listeners.add(l)
-    return () => void listeners.delete(l)
-  }
-  const useHint = () =>
-    useSyncExternalStore(
-      subscribe,
-      () => localStorage.getItem(HINT_KEY),
-      // Unknown on the server, so don't guess
-      () => undefined,
-    )
-  return { useHint, setHint }
-})()
+// Links this device to the account (switching it to the account's player id), and lists its rooms
+async function linkDevice() {
+  const token = await (await firebase()).idToken()
+  const res = await fetch('/api/link-device', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+    body: JSON.stringify({ player: localStorage.getItem('player-id') }),
+  })
+  if (!res.ok) throw new Error(await res.text())
+  const { player, rooms }: { player: string; rooms: { room: string; name: string }[] } =
+    await res.json()
+  localStorage.setItem('player-id', player)
+  return rooms
+}
 
 const fadeIn = 'transition-opacity duration-500 starting:opacity-0' // Fade in after hydration
 
@@ -58,13 +48,15 @@ export function Login() {
   const [confirmation, setConfirmation] = useState<ConfirmationResult>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [rooms, setRooms] = useState<{ room: string; name: string }[]>()
 
   useEffect(() => {
     if (!loggedInAs) return
     let unsubscribe: (() => void) | undefined
     firebase().then(({ onUser }) => {
       unsubscribe = onUser((user) => {
-        if (!user) setHint(null)
+        if (!user) return setHint(null)
+        linkDevice().then(setRooms, console.error)
       })
     })
     return () => unsubscribe?.()
@@ -146,21 +138,38 @@ export function Login() {
     )
 
   return (
-    // ponytail: min-h roughly matches the form to avoid a shift. Drop once the rooms list lives here
-    <p className={`min-h-18 text-sm text-muted ${fadeIn}`}>
-      Logged in as {loggedInAs}{' '}
-      <button
-        type="button"
-        className="ml-1 cursor-pointer text-xs underline"
-        onClick={async () => {
-          await (await firebase()).logOut()
-          setHint(null)
-          setPhone('')
-          setStep('phone')
-        }}
-      >
-        Log out
-      </button>
-    </p>
+    // ponytail: min-h roughly matches the form to avoid a shift before the rooms list loads
+    <div className={`min-h-18 space-y-3 ${fadeIn}`}>
+      <p className="text-sm text-muted">
+        Logged in as {loggedInAs}
+        {/* Logout btn */}
+        <button
+          type="button"
+          className="ml-1 cursor-pointer text-xs underline"
+          onClick={async () => {
+            await (await firebase()).logOut()
+            setHint(null)
+            localStorage.removeItem('player-id')
+            setRooms(undefined)
+            setPhone('')
+            setStep('phone')
+          }}
+        >
+          Log out
+        </button>
+      </p>
+      {rooms?.length ? (
+        <ul className={`space-y-1 text-sm ${fadeIn}`}>
+          {rooms.map(({ room, name }) => (
+            <li key={room}>
+              <Link href={`/r/${room}`} className="font-mono underline">
+                {room}
+              </Link>{' '}
+              <span className="text-muted">as {name}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   )
 }

@@ -37,7 +37,13 @@ export function useRoom(room: string) {
 
   const send = useCallback(
     async (action: Action) => {
-      const res = await fetch(url, { method: 'POST', body: JSON.stringify(action) })
+      // Logged-in players prove it, since account players are locked
+      const token = getHint() && (await (await import('./firebase')).idToken())
+      const res = await fetch(url, {
+        method: 'POST',
+        body: JSON.stringify(action),
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      })
       if (!res.ok) alert(await res.text())
       setState(await load(url))
     },
@@ -55,3 +61,31 @@ const getPlayerId = () => {
 }
 const noSubscribe = () => () => {}
 export const usePlayerId = () => useSyncExternalStore(noSubscribe, getPlayerId, () => '')
+
+// Minimize hydration flash
+export const { useHint, setHint, getHint } = (() => {
+  /* Firebase keeps you logged in across reloads, but checking takes a moment. A localStorage
+  hint (the logged-in phone number) shows "Logged in" instantly, and lets guests skip
+  loading Firebase at all. Firebase then confirms in the background, e.g. if the session expired. */
+
+  const HINT_KEY = 'logged-in-as'
+  const listeners = new Set<() => void>()
+  const getHint = () => localStorage.getItem(HINT_KEY)
+  const setHint = (phone: string | null) => {
+    if (phone) localStorage.setItem(HINT_KEY, phone)
+    else localStorage.removeItem(HINT_KEY)
+    listeners.forEach((l) => l())
+  }
+  const subscribe = (l: () => void) => {
+    listeners.add(l)
+    return () => void listeners.delete(l)
+  }
+  const useHint = () =>
+    useSyncExternalStore(
+      subscribe,
+      getHint,
+      // Unknown on the server, so don't guess
+      () => undefined,
+    )
+  return { useHint, setHint, getHint }
+})()

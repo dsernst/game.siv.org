@@ -1,3 +1,4 @@
+import { uidFrom } from '@/lib/auth'
 import { fail, GameError, getRoom, postToRoom } from '@/lib/db'
 import type { Action } from '@/lib/game'
 
@@ -10,7 +11,7 @@ export async function GET(_: Request, { params }: Ctx) {
 export async function POST(req: Request, { params }: Ctx) {
   try {
     const room = str((await params).room, 40)
-    await postToRoom(room, parseAction(await req.json().catch(() => null)))
+    await postToRoom(room, parseAction(await req.json().catch(() => null)), await uidFrom(req))
     return new Response(null, { status: 204 })
   } catch (e) {
     if (e instanceof GameError) return new Response(e.message, { status: 400 })
