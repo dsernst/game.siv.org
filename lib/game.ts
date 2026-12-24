@@ -1,5 +1,8 @@
 // Answers use a -50 (max disagree) .. 50 (max agree) scale.
 
+// Shared so the join screen can offer login when it gets this error back
+export const LOCKED_NAME = 'That name belongs to a logged-in player'
+
 export type Action =
   | { type: 'join'; player: string; name: string; secret: string }
   | { type: 'question'; player: string; text: string }

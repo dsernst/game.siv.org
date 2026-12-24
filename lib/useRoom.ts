@@ -44,8 +44,11 @@ export function useRoom(room: string) {
         body: JSON.stringify(action),
         headers: token ? { authorization: `Bearer ${token}` } : {},
       })
-      if (!res.ok) alert(await res.text())
+      const error = res.ok ? undefined : await res.text()
+      // Joins show their own error inline, since a locked name offers login
+      if (error && action.type !== 'join') alert(error)
       setState(await load(url))
+      return error
     },
     [url],
   )

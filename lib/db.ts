@@ -1,6 +1,6 @@
 import { createClient, type Client, type InValue, type Transaction } from '@libsql/client'
 import { createHash } from 'node:crypto'
-import { stats, type Action, type RoomState } from './game'
+import { LOCKED_NAME, stats, type Action, type RoomState } from './game'
 
 /*
 Privacy: `responded` stores who answered (and their public guess), `answers` stores
@@ -184,7 +184,7 @@ async function join(run: Run, room: string, a: Extract<Action, { type: 'join' }>
         await run`SELECT id, id IN (SELECT id FROM accounts WHERE firebase_uid IS NOT NULL) AS locked
           FROM players WHERE room = ${room} AND name = ${a.name} COLLATE NOCASE`
       ).rows
-  if (prev?.locked) fail('That name belongs to a logged-in player')
+  if (prev?.locked) fail(LOCKED_NAME)
   if (prev) await movePlayer(run, room, String(prev.id), a.player)
   // A guest account is created on its first join, before its id goes public
   await run`INSERT OR IGNORE INTO accounts (id, secret_hash, created_at)

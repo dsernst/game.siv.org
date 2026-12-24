@@ -44,7 +44,7 @@ async function linkDevice() {
 
 const fadeIn = 'transition-opacity duration-500 starting:opacity-0' // Fade in after hydration
 
-export function Login() {
+export function Login({ onLinked }: { onLinked?: () => void }) {
   const loggedInAs = useHint()
   const [step, setStep] = useState<'phone' | 'code'>('phone')
   const [phone, setPhone] = useState('')
@@ -59,11 +59,14 @@ export function Login() {
     firebase().then(({ onUser }) => {
       unsubscribe = onUser((user) => {
         if (!user) return setHint(null)
-        linkDevice().then(setRooms, console.error)
+        linkDevice().then((rooms) => {
+          setRooms(rooms)
+          onLinked?.()
+        }, console.error)
       })
     })
     return () => unsubscribe?.()
-  }, [loggedInAs])
+  }, [loggedInAs, onLinked])
 
   const loadingLoginState = loggedInAs === undefined
 
