@@ -14,7 +14,7 @@ import {
   type Tally,
   verdict,
 } from '@/lib/game'
-import { usePlayerId, useRoom } from '@/lib/useRoom'
+import { getSecret, usePlayerId, useRoom } from '@/lib/useRoom'
 import { JoinScreen } from './JoinScreen'
 import { QrCode } from './QrCode'
 import { field, focus, primary, secondary } from '@/lib/styles'
@@ -53,7 +53,7 @@ export function Room() {
       <JoinScreen
         room={room}
         names={Object.values(names)}
-        onJoin={(name) => send({ type: 'join', player: me, name })}
+        onJoin={(name) => send({ type: 'join', player: me, name, secret: getSecret() })}
       />
     )
 

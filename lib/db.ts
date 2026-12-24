@@ -1,4 +1,5 @@
 import { createClient, type Client, type Transaction } from '@libsql/client'
+import { createHash } from 'node:crypto'
 import { stats, type Action, type RoomState } from './game'
 
 /*
@@ -22,13 +23,13 @@ async function db() {
   await (ready ??= client
     .batch(
       [
-        'CREATE TABLE IF NOT EXISTS players (room TEXT, id TEXT, name TEXT NOT NULL, PRIMARY KEY (room, id)) WITHOUT ROWID',
+        'CREATE TABLE IF NOT EXISTS players (room TEXT, id TEXT, name TEXT NOT NULL, joined_at INTEGER, PRIMARY KEY (room, id)) WITHOUT ROWID',
         'CREATE TABLE IF NOT EXISTS questions (id TEXT PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, revealed INTEGER NOT NULL DEFAULT 0)',
         'CREATE INDEX IF NOT EXISTS questions_room ON questions (room)',
         'CREATE TABLE IF NOT EXISTS responded (qid TEXT, player TEXT, guess INTEGER NOT NULL, PRIMARY KEY (qid, player)) WITHOUT ROWID',
         'CREATE TABLE IF NOT EXISTS answers (qid TEXT, id TEXT, self INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
         // One player id per account, shared by all its devices and rooms. See design-notes/accounts.md
-        'CREATE TABLE IF NOT EXISTS accounts (uid TEXT PRIMARY KEY, player TEXT UNIQUE NOT NULL) WITHOUT ROWID',
+        'CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, firebase_uid TEXT UNIQUE, secret_hash TEXT, created_at INTEGER NOT NULL) WITHOUT ROWID',
         /*
         Migrations, gated on the migrations table so each runs once. The batch is one transaction,
         so concurrent cold starts can't apply one twice. (Turso rejects PRAGMA user_version writes.)
@@ -109,6 +110,8 @@ const runner =
     tx.execute({ sql, args })
 type Run = ReturnType<typeof runner>
 
+const hash = (secret: string) => createHash('sha256').update(secret).digest('hex')
+
 // One write transaction: commits if fn succeeds, always closes
 async function write<T>(fn: (run: Run) => Promise<T>) {
   const tx = await (await db()).transaction('write')
@@ -138,7 +141,8 @@ async function movePlayer(run: Run, room: string, from: string, to: string) {
 
 async function apply(run: Run, room: string, a: Action, uid?: string) {
   // Account players are locked: acting as one needs that account's login
-  const owner = (await run('SELECT uid FROM accounts WHERE player = ?', a.player)).rows[0]?.uid
+  const owner = (await run('SELECT firebase_uid FROM accounts WHERE id = ?', a.player)).rows[0]
+    ?.firebase_uid
   if (owner && owner !== uid) fail('Log in to play as this player')
 
   const joined = (await run('SELECT 1 FROM players WHERE room = ? AND id = ?', room, a.player)).rows
@@ -155,18 +159,27 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
       ? undefined
       : (
           await run(
-            'SELECT id, id IN (SELECT player FROM accounts) AS locked FROM players WHERE room = ? AND name = ? COLLATE NOCASE',
+            'SELECT id, id IN (SELECT id FROM accounts WHERE firebase_uid IS NOT NULL) AS locked FROM players WHERE room = ? AND name = ? COLLATE NOCASE',
             room,
             a.name,
           )
         ).rows[0]
     if (prev?.locked) fail('That name belongs to a logged-in player')
     if (prev) await movePlayer(run, room, String(prev.id), a.player)
+    // A guest account is created on its first join, before its id goes public
+    await run(
+      'INSERT OR IGNORE INTO accounts (id, secret_hash, created_at) VALUES (?, ?, ?)',
+      a.player,
+      hash(a.secret),
+      Date.now(),
+    )
+    // Upsert keeps joined_at, including a reclaimed player's
     return run(
-      'INSERT OR REPLACE INTO players (room, id, name) VALUES (?, ?, ?)',
+      'INSERT INTO players (room, id, name, joined_at) VALUES (?, ?, ?, ?) ON CONFLICT (room, id) DO UPDATE SET name = excluded.name',
       room,
       a.player,
       a.name,
+      Date.now(),
     )
   }
 
@@ -218,18 +231,26 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
 Called on login (and each logged-in homepage visit). Links this device's guest id to the account,
 and returns the account's player id (which the device switches to) plus all its rooms.
 */
-export const linkDevice = (uid: string, device: string) =>
+export const linkDevice = (uid: string, device: string, secret: string) =>
   write(async (run) => {
-    const deviceLocked =
-      !!device && (await run('SELECT 1 FROM accounts WHERE player = ?', device)).rows.length > 0
-    let player = (await run('SELECT player FROM accounts WHERE uid = ?', uid)).rows[0]?.player as
+    // Ids are public, so only claim a guest id this browser created (or a legacy one without a row)
+    const row = device
+      ? (await run('SELECT firebase_uid, secret_hash FROM accounts WHERE id = ?', device)).rows[0]
+      : undefined
+    const claimable = !!device && (!row || (!row.firebase_uid && row.secret_hash === hash(secret)))
+    let player = (await run('SELECT id FROM accounts WHERE firebase_uid = ?', uid)).rows[0]?.id as
       string | undefined
 
     if (!player) {
       // First login: this device's guest id becomes the account's, so its rooms link as-is
-      player = device && !deviceLocked ? device : crypto.randomUUID()
-      await run('INSERT INTO accounts (uid, player) VALUES (?, ?)', uid, player)
-    } else if (device && device !== player && !deviceLocked) {
+      player = claimable ? device : crypto.randomUUID()
+      await run(
+        'INSERT INTO accounts (id, firebase_uid, created_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET firebase_uid = excluded.firebase_uid',
+        player,
+        uid,
+        Date.now(),
+      )
+    } else if (device !== player && claimable) {
       /*
       Another device: move its guest rooms onto the account. Rooms the account is already in are
       skipped, leaving that duplicate guest player as is rather than merging two histories.

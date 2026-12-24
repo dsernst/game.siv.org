@@ -30,7 +30,10 @@ async function linkDevice() {
   const res = await fetch('/api/link-device', {
     method: 'POST',
     headers: { authorization: `Bearer ${token}` },
-    body: JSON.stringify({ player: localStorage.getItem('player-id') }),
+    body: JSON.stringify({
+      player: localStorage.getItem('player-id'),
+      secret: localStorage.getItem('player-secret'),
+    }),
   })
   if (!res.ok) throw new Error(await res.text())
   const { player, rooms }: { player: string; rooms: { room: string; name: string }[] } =
@@ -150,6 +153,7 @@ export function Login() {
             await (await firebase()).logOut()
             setHint(null)
             localStorage.removeItem('player-id')
+            localStorage.removeItem('player-secret')
             setRooms(undefined)
             setPhone('')
             setStep('phone')

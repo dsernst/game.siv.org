@@ -26,8 +26,8 @@ test('migrations: old values halved, then rounded to whole numbers, and marked d
 
 test('room flow: answers hidden until reveal, final, and unlinked from players', async () => {
   const r = 'test'
-  await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice' })
-  await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob' })
+  await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice', secret: 's' })
+  await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob', secret: 's' })
   await postToRoom(r, { type: 'question', player: 'alice', text: 'X?' })
   const qid = (await getRoom(r)).questions[0].id
 
@@ -58,13 +58,13 @@ test('room flow: answers hidden until reveal, final, and unlinked from players',
 
 test('rejoin: same name (any case) reclaims the player and their history', async () => {
   const r = 'rejoin'
-  await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice' })
-  await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob' })
+  await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice', secret: 's' })
+  await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob', secret: 's' })
   await postToRoom(r, { type: 'question', player: 'alice', text: 'X?' })
   const qid = (await getRoom(r)).questions[0].id
   await postToRoom(r, { type: 'answer', player: 'alice', qid, self: 0, guess: 0 })
 
-  await postToRoom(r, { type: 'join', player: 'alice2', name: 'alice' })
+  await postToRoom(r, { type: 'join', player: 'alice2', name: 'alice', secret: 's' })
   const room = await getRoom(r)
   expect(room.names).toEqual({ alice2: 'alice', bob: 'Bob' })
   expect(room.questions[0]).toMatchObject({ by: 'alice2', responded: ['alice2'] })
@@ -75,8 +75,8 @@ test('rejoin: same name (any case) reclaims the player and their history', async
 
 test('delete: only the asker, only before anyone answers', async () => {
   const r = 'del'
-  await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice' })
-  await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob' })
+  await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice', secret: 's' })
+  await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob', secret: 's' })
   await postToRoom(r, { type: 'question', player: 'alice', text: 'Typo' })
   await postToRoom(r, { type: 'question', player: 'alice', text: 'Real' })
   const [typo, real] = (await getRoom(r)).questions.map((q) => q.id)

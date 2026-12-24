@@ -1,14 +1,17 @@
+import { createClient } from '@libsql/client'
 import { expect, test } from 'bun:test'
 
-process.env.TURSO_DATABASE_URL = `file:/tmp/accounts-test-${Date.now()}.db`
+// ??= since bun shares the cached db module (and its client) with other test files
+process.env.TURSO_DATABASE_URL ??= `file:/tmp/accounts-test-${Date.now()}.db`
 const { linkDevice, postToRoom } = await import('./db')
+const raw = createClient({ url: process.env.TURSO_DATABASE_URL })
 
 test('accounts: first login, locking, and a second device', async () => {
-  await postToRoom('r1', { type: 'join', player: 'laptop', name: 'Dave' })
-  await postToRoom('r2', { type: 'join', player: 'phone', name: 'D' })
+  await postToRoom('r1', { type: 'join', player: 'laptop', name: 'Dave', secret: 'ls' })
+  await postToRoom('r2', { type: 'join', player: 'phone', name: 'D', secret: 'ps' })
 
   // First login keeps this device's guest id, so its rooms link as-is
-  expect(await linkDevice('uid1', 'laptop')).toEqual({
+  expect(await linkDevice('uid1', 'laptop', 'ls')).toEqual({
     player: 'laptop',
     rooms: [{ room: 'r1', name: 'Dave' }],
   })
@@ -17,14 +20,39 @@ test('accounts: first login, locking, and a second device', async () => {
   const ask = { type: 'question', player: 'laptop', text: 'hi' } as const
   expect(postToRoom('r1', ask)).rejects.toThrow('Log in')
   expect(postToRoom('r1', ask, 'uid2')).rejects.toThrow('Log in')
-  expect(postToRoom('r1', { type: 'join', player: 'x', name: 'dave' })).rejects.toThrow('belongs')
+  expect(
+    postToRoom('r1', { type: 'join', player: 'x', name: 'dave', secret: 'xs' }),
+  ).rejects.toThrow('belongs')
   await postToRoom('r1', ask, 'uid1')
 
   // Second device: its guest rooms move onto the account's id
-  const { player, rooms } = await linkDevice('uid1', 'phone')
+  const { player, rooms } = await linkDevice('uid1', 'phone', 'ps')
   expect(player).toBe('laptop')
   expect(rooms).toEqual([
     { room: 'r1', name: 'Dave' },
     { room: 'r2', name: 'D' },
   ])
+})
+
+test("guest secrets: can't claim someone else's public id, legacy ids stay claimable", async () => {
+  await postToRoom('r3', { type: 'join', player: 'victim', name: 'V', secret: 'vs' })
+  const stolen = await linkDevice('uid3', 'victim', 'wrong')
+  expect(stolen.player).not.toBe('victim')
+  expect(stolen.rooms).toEqual([])
+
+  // Joined before secrets shipped, so no accounts row
+  await raw.execute("INSERT INTO players (room, id, name) VALUES ('r4', 'legacy', 'L')")
+  expect((await linkDevice('uid4', 'legacy', '')).rooms).toEqual([{ room: 'r4', name: 'L' }])
+})
+
+test('joined_at: set on join, kept on rejoin and reclaim', async () => {
+  const joinedAt = async () =>
+    (await raw.execute("SELECT joined_at FROM players WHERE room = 'r5'")).rows[0].joined_at
+  await postToRoom('r5', { type: 'join', player: 'a', name: 'Al', secret: 'as' })
+  const first = await joinedAt()
+  expect(first).toBeNumber()
+  await Bun.sleep(2)
+  await postToRoom('r5', { type: 'join', player: 'a', name: 'Al', secret: 'as' })
+  await postToRoom('r5', { type: 'join', player: 'a2', name: 'al', secret: 'as2' })
+  expect(await joinedAt()).toBe(first)
 })

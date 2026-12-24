@@ -1,7 +1,7 @@
 // Answers use a -50 (max disagree) .. 50 (max agree) scale.
 
 export type Action =
-  | { type: 'join'; player: string; name: string }
+  | { type: 'join'; player: string; name: string; secret: string }
   | { type: 'question'; player: string; text: string }
   | { type: 'answer'; player: string; qid: string; self: number; guess: number }
   | { type: 'reveal'; player: string; qid: string }

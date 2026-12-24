@@ -53,12 +53,15 @@ export function useRoom(room: string) {
   return { state, send }
 }
 
-// Persistent identity (per browser), so you can come back to a room later
-const getPlayerId = () => {
-  let me = localStorage.getItem('player-id')
-  if (!me) localStorage.setItem('player-id', (me = newId(16)))
-  return me
+const stored = (key: string) => {
+  let v = localStorage.getItem(key)
+  if (!v) localStorage.setItem(key, (v = newId(16)))
+  return v
 }
+// Persistent identity (per browser), so you can come back to a room later
+const getPlayerId = () => stored('player-id')
+// Proves this browser created its player id (which is public), so logging in can claim its rooms
+export const getSecret = () => stored('player-secret')
 const noSubscribe = () => () => {}
 export const usePlayerId = () => useSyncExternalStore(noSubscribe, getPlayerId, () => '')
 
