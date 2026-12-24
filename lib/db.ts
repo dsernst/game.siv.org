@@ -1,4 +1,4 @@
-import { createClient, type Client, type Transaction } from '@libsql/client'
+import { createClient, type Client, type InValue, type Transaction } from '@libsql/client'
 import { createHash } from 'node:crypto'
 import { stats, type Action, type RoomState } from './game'
 
@@ -58,25 +58,21 @@ export const fail = (message: string): never => {
   throw new GameError(message)
 }
 
+// Tagged SQL: interpolated values become ? params, never spliced into the string
+const sql = (s: TemplateStringsArray, ...args: InValue[]) => ({ sql: s.join('?'), args })
+
 export async function getRoom(room: string): Promise<RoomState> {
   const [players, questions, responded, answers] = await (
     await db()
   ).batch(
     [
-      { sql: 'SELECT id, name FROM players WHERE room = ?', args: [room] },
-      {
-        sql: 'SELECT id, author, text, at, revealed FROM questions WHERE room = ? ORDER BY at',
-        args: [room],
-      },
-      {
-        sql: 'SELECT r.qid, r.player, r.guess FROM responded r JOIN questions q ON q.id = r.qid WHERE q.room = ?',
-        args: [room],
-      },
+      sql`SELECT id, name FROM players WHERE room = ${room}`,
+      sql`SELECT id, author, text, at, revealed FROM questions WHERE room = ${room} ORDER BY at`,
+      sql`SELECT r.qid, r.player, r.guess FROM responded r
+        JOIN questions q ON q.id = r.qid WHERE q.room = ${room}`,
       // Answers only ever leave the server once revealed
-      {
-        sql: 'SELECT a.qid, a.self FROM answers a JOIN questions q ON q.id = a.qid WHERE q.room = ? AND q.revealed = 1',
-        args: [room],
-      },
+      sql`SELECT a.qid, a.self FROM answers a
+        JOIN questions q ON q.id = a.qid WHERE q.room = ${room} AND q.revealed = 1`,
     ],
     'read',
   )
@@ -106,8 +102,8 @@ export async function getRoom(room: string): Promise<RoomState> {
 
 const runner =
   (tx: Transaction) =>
-  (sql: string, ...args: (string | number)[]) =>
-    tx.execute({ sql, args })
+  (s: TemplateStringsArray, ...args: InValue[]) =>
+    tx.execute(sql(s, ...args))
 type Run = ReturnType<typeof runner>
 
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex')
@@ -129,77 +125,29 @@ export const postToRoom = (room: string, action: Action, uid?: string) =>
 
 // Moves a player's history in one room onto another id
 async function movePlayer(run: Run, room: string, from: string, to: string) {
-  await run('UPDATE players SET id = ? WHERE room = ? AND id = ?', to, room, from)
-  await run('UPDATE questions SET author = ? WHERE room = ? AND author = ?', to, room, from)
-  await run(
-    'UPDATE responded SET player = ? WHERE player = ? AND qid IN (SELECT id FROM questions WHERE room = ?)',
-    to,
-    from,
-    room,
-  )
+  await run`UPDATE players SET id = ${to} WHERE room = ${room} AND id = ${from}`
+  await run`UPDATE questions SET author = ${to} WHERE room = ${room} AND author = ${from}`
+  await run`UPDATE responded SET player = ${to}
+    WHERE player = ${from} AND qid IN (SELECT id FROM questions WHERE room = ${room})`
 }
 
 async function apply(run: Run, room: string, a: Action, uid?: string) {
   // Account players are locked: acting as one needs that account's login
-  const owner = (await run('SELECT firebase_uid FROM accounts WHERE id = ?', a.player)).rows[0]
+  const owner = (await run`SELECT firebase_uid FROM accounts WHERE id = ${a.player}`).rows[0]
     ?.firebase_uid
   if (owner && owner !== uid) fail('Log in to play as this player')
 
-  const joined = (await run('SELECT 1 FROM players WHERE room = ? AND id = ?', room, a.player)).rows
-    .length
-
-  if (a.type === 'join') {
-    /*
-    Joining with a name already in the room reclaims that player (e.g. after incognito or cleared
-    storage) by moving their history onto this browser's id.
-    ponytail: anyone can claim any guest's name, and two people can't share one. Account players
-    are locked instead.
-    */
-    const prev = joined
-      ? undefined
-      : (
-          await run(
-            'SELECT id, id IN (SELECT id FROM accounts WHERE firebase_uid IS NOT NULL) AS locked FROM players WHERE room = ? AND name = ? COLLATE NOCASE',
-            room,
-            a.name,
-          )
-        ).rows[0]
-    if (prev?.locked) fail('That name belongs to a logged-in player')
-    if (prev) await movePlayer(run, room, String(prev.id), a.player)
-    // A guest account is created on its first join, before its id goes public
-    await run(
-      'INSERT OR IGNORE INTO accounts (id, secret_hash, created_at) VALUES (?, ?, ?)',
-      a.player,
-      hash(a.secret),
-      Date.now(),
-    )
-    // Upsert keeps joined_at, including a reclaimed player's
-    return run(
-      'INSERT INTO players (room, id, name, joined_at) VALUES (?, ?, ?, ?) ON CONFLICT (room, id) DO UPDATE SET name = excluded.name',
-      room,
-      a.player,
-      a.name,
-      Date.now(),
-    )
-  }
-
+  const [joined] = (await run`SELECT 1 FROM players WHERE room = ${room} AND id = ${a.player}`).rows
+  if (a.type === 'join') return join(run, room, a, !!joined)
   if (!joined) fail('Join the room first')
 
   if (a.type === 'question')
-    return run(
-      'INSERT INTO questions (id, room, author, text, at) VALUES (?, ?, ?, ?, ?)',
-      crypto.randomUUID(),
-      room,
-      a.player,
-      a.text,
-      Date.now(),
-    )
+    return run`INSERT INTO questions (id, room, author, text, at)
+      VALUES (${crypto.randomUUID()}, ${room}, ${a.player}, ${a.text}, ${Date.now()})`
 
-  const { rows } = await run(
-    'SELECT author, revealed, (SELECT count(*) FROM responded WHERE qid = questions.id) AS n FROM questions WHERE id = ? AND room = ?',
-    a.qid,
-    room,
-  )
+  const { rows } = await run`SELECT author, revealed,
+    (SELECT count(*) FROM responded WHERE qid = questions.id) AS n
+    FROM questions WHERE id = ${a.qid} AND room = ${room}`
   const q = rows[0] ?? fail('No such question')
   if (q.revealed) fail('Already revealed')
 
@@ -207,30 +155,43 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
   if (a.type === 'delete') {
     if (q.author !== a.player) fail('Only the asker can delete')
     if (Number(q.n) > 0) fail('Already answered')
-    return run('DELETE FROM questions WHERE id = ?', a.qid)
+    return run`DELETE FROM questions WHERE id = ${a.qid}`
   }
 
   if (a.type === 'reveal') {
     if (Number(q.n) < 2) fail('Need at least 2 answers to reveal')
-    return run('UPDATE questions SET revealed = 1 WHERE id = ?', a.qid)
+    return run`UPDATE questions SET revealed = 1 WHERE id = ${a.qid}`
   }
 
   // Answers are final for now. Edits are possible without linking, see "Editable answers" in PRIVACY.md
-  const already = await run('SELECT 1 FROM responded WHERE qid = ? AND player = ?', a.qid, a.player)
+  const already = await run`SELECT 1 FROM responded WHERE qid = ${a.qid} AND player = ${a.player}`
   if (already.rows.length) fail('Already answered')
-  await run(
-    'INSERT INTO responded (qid, player, guess, at) VALUES (?, ?, ?, ?)',
-    a.qid,
-    a.player,
-    a.guess,
-    Date.now(),
-  )
-  await run(
-    'INSERT INTO answers (qid, id, self) VALUES (?, ?, ?)',
-    a.qid,
-    crypto.randomUUID(),
-    a.self,
-  )
+  await run`INSERT INTO responded (qid, player, guess, at)
+    VALUES (${a.qid}, ${a.player}, ${a.guess}, ${Date.now()})`
+  await run`INSERT INTO answers (qid, id, self) VALUES (${a.qid}, ${crypto.randomUUID()}, ${a.self})`
+}
+
+async function join(run: Run, room: string, a: Extract<Action, { type: 'join' }>, joined: boolean) {
+  /*
+  Joining with a name already in the room reclaims that player (e.g. after incognito or cleared
+  storage) by moving their history onto this browser's id.
+  ponytail: anyone can claim any guest's name, and two people can't share one. Account players
+  are locked instead.
+  */
+  const [prev] = joined
+    ? []
+    : (
+        await run`SELECT id, id IN (SELECT id FROM accounts WHERE firebase_uid IS NOT NULL) AS locked
+          FROM players WHERE room = ${room} AND name = ${a.name} COLLATE NOCASE`
+      ).rows
+  if (prev?.locked) fail('That name belongs to a logged-in player')
+  if (prev) await movePlayer(run, room, String(prev.id), a.player)
+  // A guest account is created on its first join, before its id goes public
+  await run`INSERT OR IGNORE INTO accounts (id, secret_hash, created_at)
+    VALUES (${a.player}, ${hash(a.secret)}, ${Date.now()})`
+  // Upsert keeps joined_at, including a reclaimed player's
+  return run`INSERT INTO players (room, id, name, joined_at) VALUES (${room}, ${a.player}, ${a.name}, ${Date.now()})
+    ON CONFLICT (room, id) DO UPDATE SET name = excluded.name`
 }
 
 /*
@@ -240,39 +201,29 @@ and returns the account's player id (which the device switches to) plus all its 
 export const linkDevice = (uid: string, device: string, secret: string) =>
   write(async (run) => {
     // Ids are public, so only claim a guest id this browser created (or a legacy one without a row)
-    const row = device
-      ? (await run('SELECT firebase_uid, secret_hash FROM accounts WHERE id = ?', device)).rows[0]
-      : undefined
+    const [row] = (await run`SELECT firebase_uid, secret_hash FROM accounts WHERE id = ${device}`)
+      .rows
     const claimable = !!device && (!row || (!row.firebase_uid && row.secret_hash === hash(secret)))
-    let player = (await run('SELECT id FROM accounts WHERE firebase_uid = ?', uid)).rows[0]?.id as
-      string | undefined
+    const [account] = (await run`SELECT id FROM accounts WHERE firebase_uid = ${uid}`).rows
+    let player = account?.id as string | undefined
 
     if (!player) {
       // First login: this device's guest id becomes the account's, so its rooms link as-is
       player = claimable ? device : crypto.randomUUID()
-      await run(
-        'INSERT INTO accounts (id, firebase_uid, created_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET firebase_uid = excluded.firebase_uid',
-        player,
-        uid,
-        Date.now(),
-      )
+      await run`INSERT INTO accounts (id, firebase_uid, created_at) VALUES (${player}, ${uid}, ${Date.now()})
+        ON CONFLICT (id) DO UPDATE SET firebase_uid = excluded.firebase_uid`
     } else if (device !== player && claimable) {
       /*
       Another device: move its guest rooms onto the account. Rooms the account is already in are
       skipped, leaving that duplicate guest player as is rather than merging two histories.
       */
-      const { rows } = await run(
-        'SELECT room FROM players WHERE id = ? AND room NOT IN (SELECT room FROM players WHERE id = ?)',
-        device,
-        player,
-      )
+      const { rows } = await run`SELECT room FROM players
+        WHERE id = ${device} AND room NOT IN (SELECT room FROM players WHERE id = ${player})`
       for (const r of rows) await movePlayer(run, String(r.room), device, player)
     }
 
     // Most recently active first
-    const { rows } = await run(
-      'SELECT room, name FROM players p WHERE id = ? ORDER BY (SELECT max(at) FROM questions WHERE room = p.room) DESC',
-      player,
-    )
+    const { rows } = await run`SELECT room, name FROM players p WHERE id = ${player}
+      ORDER BY (SELECT max(at) FROM questions WHERE room = p.room) DESC`
     return { player, rooms: rows.map((r) => ({ room: String(r.room), name: String(r.name) })) }
   })
