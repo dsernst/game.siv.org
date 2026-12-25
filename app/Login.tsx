@@ -24,6 +24,8 @@ const formatUS = (raw: string) => {
   return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
 }
 
+type Room = { room: string; name: string; others: string[] }
+
 // Links this device to the account (switching it to the account's player id), and lists its rooms
 async function linkDevice() {
   const token = await (await firebase()).idToken()
@@ -36,8 +38,7 @@ async function linkDevice() {
     }),
   })
   if (!res.ok) throw new Error(await res.text())
-  const { player, rooms }: { player: string; rooms: { room: string; name: string }[] } =
-    await res.json()
+  const { player, rooms }: { player: string; rooms: Room[] } = await res.json()
   localStorage.setItem('player-id', player)
   return rooms
 }
@@ -51,7 +52,7 @@ export function Login({ onLinked }: { onLinked?: () => void }) {
   const [confirmation, setConfirmation] = useState<ConfirmationResult>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [rooms, setRooms] = useState<{ room: string; name: string }[]>()
+  const [rooms, setRooms] = useState<Room[]>()
 
   useEffect(() => {
     if (!loggedInAs) return
@@ -167,12 +168,15 @@ export function Login({ onLinked }: { onLinked?: () => void }) {
       </p>
       {rooms?.length ? (
         <ul className={`space-y-1 text-sm ${fadeIn}`}>
-          {rooms.map(({ room, name }) => (
+          {rooms.map(({ room, name, others }) => (
             <li key={room}>
               <Link href={`/r/${room}`} className="font-mono underline">
                 {room}
               </Link>{' '}
-              <span className="text-muted">as {name}</span>
+              <span className="text-muted">
+                as {name}
+                {others.length ? ` w/ ${others.join(', ')}` : ''}
+              </span>
             </li>
           ))}
         </ul>

@@ -9,11 +9,12 @@ const raw = createClient({ url: process.env.TURSO_DATABASE_URL })
 test('accounts: first login, locking, and a second device', async () => {
   await postToRoom('r1', { type: 'join', player: 'laptop', name: 'Dave', secret: 'ls' })
   await postToRoom('r2', { type: 'join', player: 'phone', name: 'D', secret: 'ps' })
+  await postToRoom('r2', { type: 'join', player: 'bo', name: 'Bo', secret: 'bs' })
 
   // First login keeps this device's guest id, so its rooms link as-is
   expect(await linkDevice('uid1', 'laptop', 'ls')).toEqual({
     player: 'laptop',
-    rooms: [{ room: 'r1', name: 'Dave' }],
+    rooms: [{ room: 'r1', name: 'Dave', others: [] }],
   })
 
   // Locked: acting as it needs the login, and guests can't reclaim its name
@@ -29,8 +30,8 @@ test('accounts: first login, locking, and a second device', async () => {
   const { player, rooms } = await linkDevice('uid1', 'phone', 'ps')
   expect(player).toBe('laptop')
   expect(rooms).toEqual([
-    { room: 'r1', name: 'Dave' },
-    { room: 'r2', name: 'D' },
+    { room: 'r1', name: 'Dave', others: [] },
+    { room: 'r2', name: 'D', others: ['Bo'] },
   ])
 })
 
@@ -42,7 +43,9 @@ test("guest secrets: can't claim someone else's public id, legacy ids stay claim
 
   // Joined before secrets shipped, so no accounts row
   await raw.execute("INSERT INTO players (room, id, name) VALUES ('r4', 'legacy', 'L')")
-  expect((await linkDevice('uid4', 'legacy', '')).rooms).toEqual([{ room: 'r4', name: 'L' }])
+  expect((await linkDevice('uid4', 'legacy', '')).rooms).toEqual([
+    { room: 'r4', name: 'L', others: [] },
+  ])
 })
 
 test('joined_at: set on join, kept on rejoin and reclaim', async () => {

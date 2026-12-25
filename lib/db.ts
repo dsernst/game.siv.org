@@ -223,7 +223,16 @@ export const linkDevice = (uid: string, device: string, secret: string) =>
     }
 
     // Most recently active first
-    const { rows } = await run`SELECT room, name FROM players p WHERE id = ${player}
+    const { rows } = await run`SELECT room, name,
+      (SELECT json_group_array(name) FROM players o WHERE o.room = p.room AND o.id != p.id) AS others
+      FROM players p WHERE id = ${player}
       ORDER BY (SELECT max(at) FROM questions WHERE room = p.room) DESC`
-    return { player, rooms: rows.map((r) => ({ room: String(r.room), name: String(r.name) })) }
+    return {
+      player,
+      rooms: rows.map((r) => ({
+        room: String(r.room),
+        name: String(r.name),
+        others: JSON.parse(String(r.others)) as string[],
+      })),
+    }
   })
