@@ -3,6 +3,10 @@
 // Shared so the join screen can offer login when it gets this error back
 export const LOCKED_NAME = 'That name belongs to a logged-in player'
 
+// First grapheme, so emoji (incl. ZWJ sequences, flags, skin tones) aren't split mid-character
+export const initial = (name = '') =>
+  new Intl.Segmenter().segment(name)[Symbol.iterator]().next().value?.segment ?? ''
+
 export type Action =
   | { type: 'join'; player: string; name: string; secret: string }
   | { type: 'question'; player: string; text: string }

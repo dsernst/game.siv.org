@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Login } from '@/app/Login'
-import { LOCKED_NAME } from '@/lib/game'
+import { initial, LOCKED_NAME } from '@/lib/game'
 import { field, focus, primary } from '@/lib/styles'
 
 // Login switches the player id, so reload to re-read it and get recognized in the room
@@ -60,7 +60,7 @@ export function JoinScreen({
                 aria-hidden
                 className="grid size-5 place-items-center rounded-full bg-accent-soft text-[10px] font-semibold uppercase"
               >
-                {name.slice(0, 1)}
+                {initial(name)}
               </span>
               {name}
             </button>

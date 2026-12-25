@@ -6,6 +6,7 @@ import {
   askerPoints,
   consensus,
   guessPoints,
+  initial,
   miss,
   scores as getScores,
   stance,
@@ -87,7 +88,7 @@ export function Room() {
                         aria-hidden
                         className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold uppercase ${id === me ? 'bg-accent-soft text-fg' : 'bg-subtle text-muted'}`}
                       >
-                        {name.slice(0, 1)}
+                        {initial(name)}
                       </span>
                       {id === me ? (
                         <MyName
@@ -459,7 +460,7 @@ function Result({
               className="absolute top-1/2 grid size-6 -translate-1/2 place-items-center rounded-full text-[10px] font-semibold text-bg uppercase ring-2 ring-bg"
               style={{ left: pos(stats.guesses[id]), background: tone(stats.guesses[id]) }}
             >
-              {names[id]?.slice(0, 1)}
+              {initial(names[id])}
             </span>
           ))}
         </div>
