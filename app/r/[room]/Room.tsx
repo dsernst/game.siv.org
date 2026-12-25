@@ -284,7 +284,7 @@ function QuestionCard({
           <button
             aria-label="Delete question"
             title="Delete question (only until someone answers)"
-            className={`-mt-1 -mr-1 grid size-7 shrink-0 place-items-center rounded-full text-lg text-muted transition hover:bg-subtle hover:text-fg ${focus}`}
+            className={`-mt-1 -mr-1 grid size-7 shrink-0 place-items-center rounded-full text-lg text-muted transition hover:bg-subtle hover:text-fg cursor-pointer ${focus}`}
             onClick={onDeleteQuestion}
           >
             ×
@@ -301,7 +301,7 @@ function QuestionCard({
                   <button
                     aria-label="Take back answer"
                     title="Take back answer"
-                    className={`rounded px-0.5 transition hover:bg-subtle hover:text-fg ${focus}`}
+                    className={`rounded px-0.5 transition cursor-pointer hover:bg-subtle hover:text-fg ${focus}`}
                     onClick={() => {
                       if (
                         confirm(
@@ -311,7 +311,7 @@ function QuestionCard({
                         onRetractAnswer()
                     }}
                   >
-                    {names[id]} ×
+                    {names[id]} <span className="text-(--pos)/70">×</span>
                   </button>
                 ) : (
                   names[id]
