@@ -15,7 +15,15 @@ import {
   type Tally,
   verdict,
 } from '@/lib/game'
-import { getSecret, usePlayerId, useRoom } from '@/lib/useRoom'
+import {
+  clearAnswerSecret,
+  getAnswerSecret,
+  getSecret,
+  newId,
+  setAnswerSecret,
+  usePlayerId,
+  useRoom,
+} from '@/lib/useRoom'
 import { JoinScreen } from './JoinScreen'
 import { QrCode } from './QrCode'
 import { field, focus, primary, secondary } from '@/lib/styles'
@@ -142,7 +150,18 @@ export function Room() {
           stale={i > 0}
           me={me}
           names={names}
-          onAnswer={(self, guess) => send({ type: 'answer', player: me, qid: q.id, self, guess })}
+          onAnswer={(self, guess) => {
+            const secret = newId(16)
+            setAnswerSecret(q.id, secret)
+            return send({ type: 'answer', player: me, qid: q.id, self, guess, secret })
+          }}
+          onRetract={() => {
+            const secret = getAnswerSecret(q.id)
+            if (!secret) return
+            return send({ type: 'retract', player: me, qid: q.id, secret }).then((err) => {
+              if (!err) clearAnswerSecret(q.id)
+            })
+          }}
           onReveal={() => send({ type: 'reveal', player: me, qid: q.id })}
           onDelete={() => send({ type: 'delete', player: me, qid: q.id })}
         />
@@ -237,6 +256,7 @@ function QuestionCard({
   me,
   names,
   onAnswer,
+  onRetract,
   onReveal,
   onDelete,
   stale,
@@ -246,6 +266,7 @@ function QuestionCard({
   me: string
   names: Record<string, string>
   onAnswer: (self: number, guess: number) => void
+  onRetract: () => void
   onReveal: () => void
   onDelete: () => void
 }) {
@@ -270,10 +291,35 @@ function QuestionCard({
           </button>
         )}
       </div>
-      <p className="text-xs text-muted">
-        asked by {names[q.by]} · answered:{' '}
-        {q.responded.map((id) => names[id]).join(', ') || 'nobody yet'}
-      </p>
+      <p className="text-xs text-muted">asked by {names[q.by]}</p>
+      {q.responded.length ? (
+        <ul className="text-xs text-muted">
+          {q.responded.map((id) => (
+            <li key={id} className="flex items-center gap-1">
+              {names[id]}
+              {id === me && !q.stats && getAnswerSecret(q.id) && (
+                <button
+                  aria-label="Take back answer"
+                  title="Take back answer"
+                  className={`grid size-5 place-items-center rounded-full text-sm leading-none transition hover:bg-subtle hover:text-fg ${focus}`}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        'Take back your answer? You can submit again until the question is revealed.',
+                      )
+                    )
+                      onRetract()
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-muted">Responded: nobody yet</p>
+      )}
     </div>
   )
 

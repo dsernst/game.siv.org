@@ -10,7 +10,8 @@ export const initial = (name = '') =>
 export type Action =
   | { type: 'join'; player: string; name: string; secret: string }
   | { type: 'question'; player: string; text: string }
-  | { type: 'answer'; player: string; qid: string; self: number; guess: number }
+  | { type: 'answer'; player: string; qid: string; self: number; guess: number; secret: string }
+  | { type: 'retract'; player: string; qid: string; secret: string }
   | { type: 'reveal'; player: string; qid: string }
   | { type: 'delete'; player: string; qid: string }
 

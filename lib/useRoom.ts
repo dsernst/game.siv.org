@@ -65,6 +65,12 @@ const stored = (key: string) => {
 const getPlayerId = () => stored('player-id')
 // Proves this browser created its player id (which is public), so logging in can claim its rooms
 export const getSecret = () => stored('player-secret')
+// Per-question secret so this browser can take back its own answer without the server linking them
+const answerKey = (qid: string) => `answer-secret:${qid}`
+export const getAnswerSecret = (qid: string) => localStorage.getItem(answerKey(qid)) ?? ''
+export const setAnswerSecret = (qid: string, secret: string) =>
+  localStorage.setItem(answerKey(qid), secret)
+export const clearAnswerSecret = (qid: string) => localStorage.removeItem(answerKey(qid))
 const noSubscribe = () => () => {}
 export const usePlayerId = () => useSyncExternalStore(noSubscribe, getPlayerId, () => '')
 

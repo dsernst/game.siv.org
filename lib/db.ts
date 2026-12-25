@@ -4,9 +4,9 @@ import { LOCKED_NAME, stats, type Action, type RoomState } from './game'
 
 /*
 Privacy: `responded` stores who answered (and their public guess), `answers` stores
-what was privately answered. `answers` has no rowid or timestamp, and is keyed by a
-random id, so the stored data can't link an answer back to a player. The guess
-must never be copied into `answers`, or matching it would reveal whose answer it is.
+what was privately answered. `answers` has no rowid or timestamp, and is keyed by
+sha256(submission secret), so the stored data can't link an answer back to a player.
+The guess must never be copied into `answers`, or matching it would reveal whose answer it is.
 ponytail: this protects the stored data, not a live server, which still sees
 both in the same request. One potential upgrade is encrypted answers.
 */
@@ -165,15 +165,29 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
     return run`UPDATE questions SET revealed = 1 WHERE id = ${a.qid}`
   }
 
-  // Answers are final for now. Edits are possible without linking, see "Editable answers" in PRIVACY.md
   const already = await run`SELECT 1 FROM responded WHERE qid = ${a.qid} AND player = ${a.player}`
+
+  // Take back before reveal. The secret picks the answer row without storing who wrote it
+  if (a.type === 'retract') {
+    if (!already.rows.length) fail('Not answered')
+    const hit = await run`SELECT 1 FROM answers WHERE qid = ${a.qid} AND id = ${hash(a.secret)}`
+    if (!hit.rows.length) fail('Can’t take back this answer')
+    await run`DELETE FROM answers WHERE qid = ${a.qid} AND id = ${hash(a.secret)}`
+    return run`DELETE FROM responded WHERE qid = ${a.qid} AND player = ${a.player}`
+  }
+
   if (already.rows.length) fail('Already answered')
   await run`INSERT INTO responded (qid, player, guess, at)
     VALUES (${a.qid}, ${a.player}, ${a.guess}, ${Date.now()})`
-  await run`INSERT INTO answers (qid, id, self) VALUES (${a.qid}, ${crypto.randomUUID()}, ${a.self})`
+  await run`INSERT INTO answers (qid, id, self) VALUES (${a.qid}, ${hash(a.secret)}, ${a.self})`
 }
 
-async function join(run: Run, room: string, a: Extract<Action, { type: 'join' }>, current?: string) {
+async function join(
+  run: Run,
+  room: string,
+  a: Extract<Action, { type: 'join' }>,
+  current?: string,
+) {
   // Already joined: this is a rename, logged in `renames`
   if (current !== undefined) {
     if (current === a.name) return

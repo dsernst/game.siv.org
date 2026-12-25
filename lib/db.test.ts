@@ -24,22 +24,29 @@ test('migrations: old values halved, then rounded to whole numbers, and marked d
   expect((await raw.execute('SELECT id FROM migrations')).rows.map((r) => r.id)).toEqual([1, 2])
 })
 
-test('room flow: answers hidden until reveal, final, and unlinked from players', async () => {
+test('room flow: answers hidden until reveal, and unlinked from players', async () => {
   const r = 'test'
   await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice', secret: 's' })
   await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob', secret: 's' })
   await postToRoom(r, { type: 'question', player: 'alice', text: 'X?' })
   const qid = (await getRoom(r)).questions[0].id
 
-  await postToRoom(r, { type: 'answer', player: 'bob', qid, self: 40, guess: -40 })
+  await postToRoom(r, { type: 'answer', player: 'bob', qid, self: 40, guess: -40, secret: 'bob' })
   await expect(
-    postToRoom(r, { type: 'answer', player: 'bob', qid, self: 0, guess: 0 }),
+    postToRoom(r, { type: 'answer', player: 'bob', qid, self: 0, guess: 0, secret: 'bob2' }),
   ).rejects.toThrow('Already answered')
   await expect(postToRoom(r, { type: 'reveal', player: 'alice', qid })).rejects.toThrow(
     'Need at least 2',
   )
 
-  await postToRoom(r, { type: 'answer', player: 'alice', qid, self: 30, guess: -30 })
+  await postToRoom(r, {
+    type: 'answer',
+    player: 'alice',
+    qid,
+    self: 30,
+    guess: -30,
+    secret: 'alice',
+  })
   const before = (await getRoom(r)).questions[0]
   expect(before.responded.sort()).toEqual(['alice', 'bob'])
   expect(before.stats).toBeNull()
@@ -52,8 +59,63 @@ test('room flow: answers hidden until reveal, final, and unlinked from players',
     surprisal: 70,
   })
   await expect(
-    postToRoom(r, { type: 'answer', player: 'carol', qid, self: 0, guess: 0 }),
+    postToRoom(r, { type: 'answer', player: 'carol', qid, self: 0, guess: 0, secret: 'carol' }),
   ).rejects.toThrow()
+})
+
+test('retract: secret takes back an answer before reveal, then they can answer again', async () => {
+  const r = 'retract'
+  await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice', secret: 's' })
+  await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob', secret: 's' })
+  await postToRoom(r, { type: 'question', player: 'alice', text: 'X?' })
+  const qid = (await getRoom(r)).questions[0].id
+
+  await postToRoom(r, { type: 'answer', player: 'bob', qid, self: 40, guess: -40, secret: 'bob' })
+  await postToRoom(r, {
+    type: 'answer',
+    player: 'alice',
+    qid,
+    self: 10,
+    guess: 0,
+    secret: 'alice',
+  })
+  await expect(
+    postToRoom(r, { type: 'retract', player: 'bob', qid, secret: 'wrong' }),
+  ).rejects.toThrow('take back')
+  expect((await getRoom(r)).questions[0].responded.sort()).toEqual(['alice', 'bob'])
+
+  await postToRoom(r, { type: 'retract', player: 'bob', qid, secret: 'bob' })
+  expect((await getRoom(r)).questions[0].responded).toEqual(['alice'])
+  await expect(postToRoom(r, { type: 'reveal', player: 'alice', qid })).rejects.toThrow(
+    'Need at least 2',
+  )
+
+  await postToRoom(r, { type: 'answer', player: 'bob', qid, self: -20, guess: 10, secret: 'bob2' })
+  await postToRoom(r, { type: 'reveal', player: 'alice', qid })
+  expect((await getRoom(r)).questions[0].stats).toMatchObject({
+    n: 2,
+    mean: -5,
+    guesses: { alice: 0, bob: 10 },
+  })
+  await expect(
+    postToRoom(r, { type: 'retract', player: 'bob', qid, secret: 'bob2' }),
+  ).rejects.toThrow('Already revealed')
+})
+
+test('retract: old answers keyed by a random id stay locked', async () => {
+  const r = 'legacy-answer'
+  await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice', secret: 's' })
+  await postToRoom(r, { type: 'question', player: 'alice', text: 'X?' })
+  const qid = (await getRoom(r)).questions[0].id
+  await postToRoom(r, { type: 'answer', player: 'alice', qid, self: 0, guess: 0, secret: 'now' })
+  await raw.execute({
+    sql: 'UPDATE answers SET id = ? WHERE qid = ?',
+    args: ['not-a-hash', qid],
+  })
+  await expect(
+    postToRoom(r, { type: 'retract', player: 'alice', qid, secret: 'now' }),
+  ).rejects.toThrow('take back')
+  expect((await getRoom(r)).questions[0].responded).toEqual(['alice'])
 })
 
 test('rejoin: same name (any case) reclaims the player and their history', async () => {
@@ -62,14 +124,14 @@ test('rejoin: same name (any case) reclaims the player and their history', async
   await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob', secret: 's' })
   await postToRoom(r, { type: 'question', player: 'alice', text: 'X?' })
   const qid = (await getRoom(r)).questions[0].id
-  await postToRoom(r, { type: 'answer', player: 'alice', qid, self: 0, guess: 0 })
+  await postToRoom(r, { type: 'answer', player: 'alice', qid, self: 0, guess: 0, secret: 'a' })
 
   await postToRoom(r, { type: 'join', player: 'alice2', name: 'alice', secret: 's' })
   const room = await getRoom(r)
   expect(room.names).toEqual({ alice2: 'alice', bob: 'Bob' })
   expect(room.questions[0]).toMatchObject({ by: 'alice2', responded: ['alice2'] })
   await expect(
-    postToRoom(r, { type: 'answer', player: 'alice2', qid, self: 0, guess: 0 }),
+    postToRoom(r, { type: 'answer', player: 'alice2', qid, self: 0, guess: 0, secret: 'a2' }),
   ).rejects.toThrow('Already answered')
 })
 
@@ -87,7 +149,7 @@ test('delete: only the asker, only before anyone answers', async () => {
   await postToRoom(r, { type: 'delete', player: 'alice', qid: typo })
   expect((await getRoom(r)).questions.map((q) => q.text)).toEqual(['Real'])
 
-  await postToRoom(r, { type: 'answer', player: 'bob', qid: real, self: 0, guess: 0 })
+  await postToRoom(r, { type: 'answer', player: 'bob', qid: real, self: 0, guess: 0, secret: 'b' })
   await expect(postToRoom(r, { type: 'delete', player: 'alice', qid: real })).rejects.toThrow(
     'Already answered',
   )
