@@ -174,8 +174,7 @@ export function Login({ onLinked }: { onLinked?: () => void }) {
                 {room}
               </Link>{' '}
               <span className="text-muted">
-                as {name}
-                {others.length ? ` w/ ${others.join(', ')}` : ''}
+                {others.length ? ` w/ ${others.join(', ')}` : `as ${name}`}
               </span>
             </li>
           ))}
