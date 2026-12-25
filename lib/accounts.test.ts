@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 
 // ??= since bun shares the cached db module (and its client) with other test files
 process.env.TURSO_DATABASE_URL ??= `file:/tmp/accounts-test-${Date.now()}.db`
-const { linkDevice, postToRoom } = await import('./db')
+const { getRoom, linkDevice, postToRoom } = await import('./db')
 const raw = createClient({ url: process.env.TURSO_DATABASE_URL })
 
 test('accounts: first login, locking, and a second device', async () => {
@@ -46,6 +46,18 @@ test("guest secrets: can't claim someone else's public id, legacy ids stay claim
   expect((await linkDevice('uid4', 'legacy', '')).rooms).toEqual([
     { room: 'r4', name: 'L', others: [] },
   ])
+})
+
+test('rename: logged, and can’t take another player’s name', async () => {
+  await postToRoom('r6', { type: 'join', player: 'a', name: 'Al', secret: 'as' })
+  await postToRoom('r6', { type: 'join', player: 'b', name: 'Bo', secret: 'bs' })
+  await expect(
+    postToRoom('r6', { type: 'join', player: 'a', name: 'bo', secret: 'as' }),
+  ).rejects.toThrow('taken')
+  await postToRoom('r6', { type: 'join', player: 'a', name: 'Alice', secret: 'as' })
+  const { rows } = await raw.execute("SELECT player, old, new FROM renames WHERE room = 'r6'")
+  expect(rows.map((r) => [r.player, r.old, r.new])).toEqual([['a', 'Al', 'Alice']])
+  expect((await getRoom('r6')).names).toEqual({ a: 'Alice', b: 'Bo' })
 })
 
 test('joined_at: set on join, kept on rejoin and reclaim', async () => {

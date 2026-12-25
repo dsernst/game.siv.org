@@ -30,6 +30,7 @@ async function db() {
         'CREATE TABLE IF NOT EXISTS answers (qid TEXT, id TEXT, self INTEGER NOT NULL, PRIMARY KEY (qid, id)) WITHOUT ROWID',
         // One player id per account, shared by all its devices and rooms. See design-notes/accounts.md
         'CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, firebase_uid TEXT UNIQUE, secret_hash TEXT, created_at INTEGER NOT NULL) WITHOUT ROWID',
+        'CREATE TABLE IF NOT EXISTS renames (room TEXT NOT NULL, player TEXT NOT NULL, old TEXT NOT NULL, new TEXT NOT NULL, at INTEGER NOT NULL)',
         /*
         Migrations, gated on the migrations table so each runs once. The batch is one transaction,
         so concurrent cold starts can't apply one twice. (Turso rejects PRAGMA user_version writes.)
@@ -137,8 +138,9 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
     ?.firebase_uid
   if (owner && owner !== uid) fail('Log in to play as this player')
 
-  const [joined] = (await run`SELECT 1 FROM players WHERE room = ${room} AND id = ${a.player}`).rows
-  if (a.type === 'join') return join(run, room, a, !!joined)
+  const [joined] = (await run`SELECT name FROM players WHERE room = ${room} AND id = ${a.player}`)
+    .rows
+  if (a.type === 'join') return join(run, room, a, joined?.name as string | undefined)
   if (!joined) fail('Join the room first')
 
   if (a.type === 'question')
@@ -171,19 +173,28 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
   await run`INSERT INTO answers (qid, id, self) VALUES (${a.qid}, ${crypto.randomUUID()}, ${a.self})`
 }
 
-async function join(run: Run, room: string, a: Extract<Action, { type: 'join' }>, joined: boolean) {
+async function join(run: Run, room: string, a: Extract<Action, { type: 'join' }>, current?: string) {
+  // Already joined: this is a rename, logged in `renames`
+  if (current !== undefined) {
+    if (current === a.name) return
+    const taken = await run`SELECT 1 FROM players
+      WHERE room = ${room} AND name = ${a.name} COLLATE NOCASE AND id != ${a.player}`
+    if (taken.rows.length) fail('That name is taken')
+    await run`INSERT INTO renames (room, player, old, new, at)
+      VALUES (${room}, ${a.player}, ${current}, ${a.name}, ${Date.now()})`
+    return run`UPDATE players SET name = ${a.name} WHERE room = ${room} AND id = ${a.player}`
+  }
+
   /*
   Joining with a name already in the room reclaims that player (e.g. after incognito or cleared
   storage) by moving their history onto this browser's id.
   ponytail: anyone can claim any guest's name, and two people can't share one. Account players
   are locked instead.
   */
-  const [prev] = joined
-    ? []
-    : (
-        await run`SELECT id, id IN (SELECT id FROM accounts WHERE firebase_uid IS NOT NULL) AS locked
-          FROM players WHERE room = ${room} AND name = ${a.name} COLLATE NOCASE`
-      ).rows
+  const [prev] = (
+    await run`SELECT id, id IN (SELECT id FROM accounts WHERE firebase_uid IS NOT NULL) AS locked
+      FROM players WHERE room = ${room} AND name = ${a.name} COLLATE NOCASE`
+  ).rows
   if (prev?.locked) fail(LOCKED_NAME)
   if (prev) await movePlayer(run, room, String(prev.id), a.player)
   // A guest account is created on its first join, before its id goes public

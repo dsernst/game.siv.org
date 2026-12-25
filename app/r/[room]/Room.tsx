@@ -89,7 +89,16 @@ export function Room() {
                       >
                         {name.slice(0, 1)}
                       </span>
-                      {name}
+                      {id === me ? (
+                        <MyName
+                          name={name}
+                          onRename={(name) =>
+                            send({ type: 'join', player: me, name, secret: getSecret() })
+                          }
+                        />
+                      ) : (
+                        name
+                      )}
                     </span>
                   </td>
                   <td className="px-4 py-2">
@@ -138,6 +147,61 @@ export function Room() {
         />
       ))}
     </main>
+  )
+}
+
+// Click your own name to rename. Enter or blur saves, Esc cancels
+function MyName({
+  name,
+  onRename,
+}: {
+  name: string
+  // Resolves to an error message, if the rename failed
+  onRename: (name: string) => Promise<string | undefined>
+}) {
+  const [editing, setEditing] = useState(false)
+  const [error, setError] = useState('')
+  if (!editing)
+    return (
+      <button
+        title="Rename"
+        className={`group cursor-pointer rounded text-left ${focus}`}
+        onClick={() => setEditing(true)}
+      >
+        {name}
+        <span aria-hidden className="ml-1 text-muted opacity-0 transition group-hover:opacity-100">
+          ✎
+        </span>
+      </button>
+    )
+  return (
+    <>
+      <input
+        defaultValue={name}
+        autoFocus
+        maxLength={40}
+        aria-label="Your name"
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') {
+            e.currentTarget.value = name
+            e.currentTarget.blur()
+          }
+        }}
+        onBlur={async (e) => {
+          const next = e.currentTarget.value.trim()
+          if (next && next !== name) {
+            const err = await onRename(next)
+            setError(err ?? '')
+            if (err) return
+          }
+          setEditing(false)
+        }}
+        className="field-sizing-content min-w-12 rounded bg-transparent font-medium outline-none ring-1 ring-line focus:ring-accent"
+      />
+      {error && <span className="text-xs font-normal text-red-600">{error}</span>}
+    </>
   )
 }
 
