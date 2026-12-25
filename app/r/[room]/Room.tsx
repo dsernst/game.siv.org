@@ -291,35 +291,35 @@ function QuestionCard({
           </button>
         )}
       </div>
-      <p className="text-xs text-muted">asked by {names[q.by]}</p>
-      {q.responded.length ? (
-        <ul className="text-xs text-muted">
-          {q.responded.map((id) => (
-            <li key={id} className="flex items-center gap-1">
-              {names[id]}
-              {id === me && !q.stats && getAnswerSecret(q.id) && (
-                <button
-                  aria-label="Take back answer"
-                  title="Take back answer"
-                  className={`grid size-5 place-items-center rounded-full text-sm leading-none transition hover:bg-subtle hover:text-fg ${focus}`}
-                  onClick={() => {
-                    if (
-                      confirm(
-                        'Take back your answer? You can submit again until the question is revealed.',
+      <div className="text-xs text-muted">
+        asked by {names[q.by]} · answered:{' '}
+        {q.responded.length
+          ? q.responded.map((id, i) => (
+              <span key={id}>
+                {i > 0 && ', '}
+                {id === me && !q.stats && getAnswerSecret(q.id) ? (
+                  <button
+                    aria-label="Take back answer"
+                    title="Take back answer"
+                    className={`rounded px-0.5 transition hover:bg-subtle hover:text-fg ${focus}`}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          'Take back your answer? You can submit again until the question is revealed.',
+                        )
                       )
-                    )
-                      onRetractAnswer()
-                  }}
-                >
-                  ×
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-xs text-muted">Responded: nobody yet</p>
-      )}
+                        onRetractAnswer()
+                    }}
+                  >
+                    {names[id]} ×
+                  </button>
+                ) : (
+                  names[id]
+                )}
+              </span>
+            ))
+          : 'nobody yet'}
+      </div>
     </div>
   )
 
