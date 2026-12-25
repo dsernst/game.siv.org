@@ -155,15 +155,15 @@ export function Room() {
             setAnswerSecret(q.id, secret)
             return send({ type: 'answer', player: me, qid: q.id, self, guess, secret })
           }}
-          onRetract={() => {
+          onRetractAnswer={() => {
             const secret = getAnswerSecret(q.id)
             if (!secret) return
-            return send({ type: 'retract', player: me, qid: q.id, secret }).then((err) => {
+            return send({ type: 'retract-answer', player: me, qid: q.id, secret }).then((err) => {
               if (!err) clearAnswerSecret(q.id)
             })
           }}
           onReveal={() => send({ type: 'reveal', player: me, qid: q.id })}
-          onDelete={() => send({ type: 'delete', player: me, qid: q.id })}
+          onDeleteQuestion={() => send({ type: 'delete-question', player: me, qid: q.id })}
         />
       ))}
     </main>
@@ -256,9 +256,9 @@ function QuestionCard({
   me,
   names,
   onAnswer,
-  onRetract,
+  onRetractAnswer,
   onReveal,
-  onDelete,
+  onDeleteQuestion,
   stale,
 }: {
   q: Question
@@ -266,9 +266,9 @@ function QuestionCard({
   me: string
   names: Record<string, string>
   onAnswer: (self: number, guess: number) => void
-  onRetract: () => void
+  onRetractAnswer: () => void
   onReveal: () => void
-  onDelete: () => void
+  onDeleteQuestion: () => void
 }) {
   const answered = q.responded.includes(me)
   const [self, setSelf] = useState(0)
@@ -285,7 +285,7 @@ function QuestionCard({
             aria-label="Delete question"
             title="Delete question (only until someone answers)"
             className={`-mt-1 -mr-1 grid size-7 shrink-0 place-items-center rounded-full text-lg text-muted transition hover:bg-subtle hover:text-fg ${focus}`}
-            onClick={onDelete}
+            onClick={onDeleteQuestion}
           >
             ×
           </button>
@@ -308,7 +308,7 @@ function QuestionCard({
                         'Take back your answer? You can submit again until the question is revealed.',
                       )
                     )
-                      onRetract()
+                      onRetractAnswer()
                   }}
                 >
                   ×

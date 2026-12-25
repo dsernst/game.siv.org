@@ -154,7 +154,7 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
   if (q.revealed) fail('Already revealed')
 
   // Only for typos and false starts: once anyone answers, the question stays
-  if (a.type === 'delete') {
+  if (a.type === 'delete-question') {
     if (q.author !== a.player) fail('Only the asker can delete')
     if (Number(q.n) > 0) fail('Already answered')
     return run`DELETE FROM questions WHERE id = ${a.qid}`
@@ -168,7 +168,7 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
   const already = await run`SELECT 1 FROM responded WHERE qid = ${a.qid} AND player = ${a.player}`
 
   // Take back before reveal. The secret picks the answer row without storing who wrote it
-  if (a.type === 'retract') {
+  if (a.type === 'retract-answer') {
     if (!already.rows.length) fail('Not answered')
     const hit = await run`SELECT 1 FROM answers WHERE qid = ${a.qid} AND id = ${hash(a.secret)}`
     if (!hit.rows.length) fail('Can’t take back this answer')

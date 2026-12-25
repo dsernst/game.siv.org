@@ -63,7 +63,7 @@ test('room flow: answers hidden until reveal, and unlinked from players', async 
   ).rejects.toThrow()
 })
 
-test('retract: secret takes back an answer before reveal, then they can answer again', async () => {
+test('retract-answer: secret takes back an answer before reveal, then they can answer again', async () => {
   const r = 'retract'
   await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice', secret: 's' })
   await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob', secret: 's' })
@@ -80,11 +80,11 @@ test('retract: secret takes back an answer before reveal, then they can answer a
     secret: 'alice',
   })
   await expect(
-    postToRoom(r, { type: 'retract', player: 'bob', qid, secret: 'wrong' }),
+    postToRoom(r, { type: 'retract-answer', player: 'bob', qid, secret: 'wrong' }),
   ).rejects.toThrow('take back')
   expect((await getRoom(r)).questions[0].responded.sort()).toEqual(['alice', 'bob'])
 
-  await postToRoom(r, { type: 'retract', player: 'bob', qid, secret: 'bob' })
+  await postToRoom(r, { type: 'retract-answer', player: 'bob', qid, secret: 'bob' })
   expect((await getRoom(r)).questions[0].responded).toEqual(['alice'])
   await expect(postToRoom(r, { type: 'reveal', player: 'alice', qid })).rejects.toThrow(
     'Need at least 2',
@@ -98,11 +98,11 @@ test('retract: secret takes back an answer before reveal, then they can answer a
     guesses: { alice: 0, bob: 10 },
   })
   await expect(
-    postToRoom(r, { type: 'retract', player: 'bob', qid, secret: 'bob2' }),
+    postToRoom(r, { type: 'retract-answer', player: 'bob', qid, secret: 'bob2' }),
   ).rejects.toThrow('Already revealed')
 })
 
-test('retract: old answers keyed by a random id stay locked', async () => {
+test('retract-answer: old answers keyed by a random id stay locked', async () => {
   const r = 'legacy-answer'
   await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice', secret: 's' })
   await postToRoom(r, { type: 'question', player: 'alice', text: 'X?' })
@@ -113,7 +113,7 @@ test('retract: old answers keyed by a random id stay locked', async () => {
     args: ['not-a-hash', qid],
   })
   await expect(
-    postToRoom(r, { type: 'retract', player: 'alice', qid, secret: 'now' }),
+    postToRoom(r, { type: 'retract-answer', player: 'alice', qid, secret: 'now' }),
   ).rejects.toThrow('take back')
   expect((await getRoom(r)).questions[0].responded).toEqual(['alice'])
 })
@@ -135,7 +135,7 @@ test('rejoin: same name (any case) reclaims the player and their history', async
   ).rejects.toThrow('Already answered')
 })
 
-test('delete: only the asker, only before anyone answers', async () => {
+test('delete-question: only the asker, only before anyone answers', async () => {
   const r = 'del'
   await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice', secret: 's' })
   await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob', secret: 's' })
@@ -143,14 +143,14 @@ test('delete: only the asker, only before anyone answers', async () => {
   await postToRoom(r, { type: 'question', player: 'alice', text: 'Real' })
   const [typo, real] = (await getRoom(r)).questions.map((q) => q.id)
 
-  await expect(postToRoom(r, { type: 'delete', player: 'bob', qid: typo })).rejects.toThrow(
-    'Only the asker',
-  )
-  await postToRoom(r, { type: 'delete', player: 'alice', qid: typo })
+  await expect(
+    postToRoom(r, { type: 'delete-question', player: 'bob', qid: typo }),
+  ).rejects.toThrow('Only the asker')
+  await postToRoom(r, { type: 'delete-question', player: 'alice', qid: typo })
   expect((await getRoom(r)).questions.map((q) => q.text)).toEqual(['Real'])
 
   await postToRoom(r, { type: 'answer', player: 'bob', qid: real, self: 0, guess: 0, secret: 'b' })
-  await expect(postToRoom(r, { type: 'delete', player: 'alice', qid: real })).rejects.toThrow(
-    'Already answered',
-  )
+  await expect(
+    postToRoom(r, { type: 'delete-question', player: 'alice', qid: real }),
+  ).rejects.toThrow('Already answered')
 })

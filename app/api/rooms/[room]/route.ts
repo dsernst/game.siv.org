@@ -33,8 +33,9 @@ function parseAction(b: { [k: string]: unknown } | null): Action {
   if (b.type === 'question') return { type: 'question', player, text: str(b.text, 300) }
   const qid = str(b.qid, 40)
   if (b.type === 'reveal') return { type: 'reveal', player, qid }
-  if (b.type === 'delete') return { type: 'delete', player, qid }
-  if (b.type === 'retract') return { type: 'retract', player, qid, secret: str(b.secret, 64) }
+  if (b.type === 'delete-question') return { type: 'delete-question', player, qid }
+  if (b.type === 'retract-answer')
+    return { type: 'retract-answer', player, qid, secret: str(b.secret, 64) }
   if (b.type === 'answer')
     return {
       type: 'answer',
