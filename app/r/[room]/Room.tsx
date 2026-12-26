@@ -324,33 +324,32 @@ function QuestionCard({
         )}
       </div>
       <div className="text-xs text-muted">
-        asked by {names[q.by]} · answered:{' '}
-        {q.responded.length
-          ? q.responded.map((id, i) => (
-              <span key={id}>
-                {i > 0 && ', '}
-                {id === me && !q.stats && getAnswerSecret(q.id) ? (
-                  <button
-                    aria-label="Take back answer"
-                    title="Take back answer"
-                    className={`rounded px-0.5 transition cursor-pointer hover:bg-subtle hover:text-fg ${focus}`}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          'Take back your answer? You can submit again until the question is revealed.',
-                        )
-                      )
-                        onRetractAnswer()
-                    }}
-                  >
-                    {names[id]} <span className="text-(--pos)/70">×</span>
-                  </button>
-                ) : (
-                  names[id]
-                )}
-              </span>
-            ))
-          : 'nobody yet'}
+        asked by {names[q.by]} · {q.responded.length} answered
+        {q.responded.length ? ': ' : ''}
+        {q.responded.map((id, i) => (
+          <span key={id}>
+            {i > 0 && ', '}
+            {id === me && !q.stats && getAnswerSecret(q.id) ? (
+              <button
+                aria-label="Take back answer"
+                title="Take back answer"
+                className={`rounded px-0.5 transition cursor-pointer hover:bg-subtle hover:text-fg ${focus}`}
+                onClick={() => {
+                  if (
+                    confirm(
+                      'Take back your answer? You can submit again until the question is revealed.',
+                    )
+                  )
+                    onRetractAnswer()
+                }}
+              >
+                {names[id]} <span className="text-(--pos)/70">×</span>
+              </button>
+            ) : (
+              names[id]
+            )}
+          </span>
+        ))}
         {answered && <MyAnswer qid={q.id} />}
       </div>
     </div>
