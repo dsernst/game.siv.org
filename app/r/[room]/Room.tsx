@@ -18,9 +18,10 @@ import {
 import {
   clearAnswerSecret,
   getAnswerSecret,
+  getMine,
   getSecret,
   newId,
-  setAnswerSecret,
+  setAnswer,
   usePlayerId,
   useRoom,
 } from '@/lib/useRoom'
@@ -152,7 +153,7 @@ export function Room() {
           names={names}
           onAnswer={(self, guess) => {
             const secret = newId(16)
-            setAnswerSecret(q.id, secret)
+            setAnswer(q.id, secret, self, guess)
             return send({ type: 'answer', player: me, qid: q.id, self, guess, secret })
           }}
           onRetractAnswer={() => {
@@ -221,6 +222,37 @@ function MyName({
         className="field-sizing-content min-w-12 rounded bg-transparent font-medium outline-none ring-1 ring-line focus:ring-accent"
       />
       {error && <span className="text-xs font-normal text-red-600">{error}</span>}
+    </>
+  )
+}
+
+// Hidden until tapped, so a glance at the screen doesn't show private feelings
+function MyAnswer({ qid }: { qid: string }) {
+  const mine = getMine(qid)
+  const [show, setShow] = useState(false)
+  if (!mine) return null
+
+  return (
+    <>
+      {' · '}
+      <button
+        type="button"
+        className={`rounded px-0.5 transition cursor-pointer hover:bg-subtle hover:text-fg opacity-50 ${focus}`}
+        onClick={(e) => {
+          // Header sits in <summary> after reveal; don't toggle the card
+          e.preventDefault()
+          e.stopPropagation()
+          setShow(!show)
+        }}
+      >
+        {show ? (
+          <>
+            you {fmt(mine.self)}, guessed {fmt(mine.guess)}
+          </>
+        ) : (
+          'show mine'
+        )}
+      </button>
     </>
   )
 }
@@ -319,6 +351,7 @@ function QuestionCard({
               </span>
             ))
           : 'nobody yet'}
+        {answered && <MyAnswer qid={q.id} />}
       </div>
     </div>
   )

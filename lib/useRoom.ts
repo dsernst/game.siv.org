@@ -65,11 +65,29 @@ const stored = (key: string) => {
 const getPlayerId = () => stored('player-id')
 // Proves this browser created its player id (which is public), so logging in can claim its rooms
 export const getSecret = () => stored('player-secret')
-// Per-question secret so this browser can take back its own answer without the server linking them
+// Per-question secret so this browser can take back its own answer without the server linking them.
+// self/guess stay here too, so this player can look up what they submitted.
 const answerKey = (qid: string) => `answer-secret:${qid}`
-export const getAnswerSecret = (qid: string) => localStorage.getItem(answerKey(qid)) ?? ''
-export const setAnswerSecret = (qid: string, secret: string) =>
-  localStorage.setItem(answerKey(qid), secret)
+type StoredAnswer = { secret: string; self?: number; guess?: number }
+const parseAnswer = (qid: string): StoredAnswer | null => {
+  const v = localStorage.getItem(answerKey(qid))
+  if (!v) return null
+  if (v[0] !== '{') return { secret: v } // Answers stored before self/guess were kept locally
+  try {
+    return JSON.parse(v) as StoredAnswer
+  } catch {
+    return { secret: v }
+  }
+}
+export const getAnswerSecret = (qid: string) => parseAnswer(qid)?.secret ?? ''
+export const getMine = (qid: string) => {
+  const a = parseAnswer(qid)
+  return a && Number.isInteger(a.self) && Number.isInteger(a.guess)
+    ? { self: a.self as number, guess: a.guess as number }
+    : null
+}
+export const setAnswer = (qid: string, secret: string, self: number, guess: number) =>
+  localStorage.setItem(answerKey(qid), JSON.stringify({ secret, self, guess }))
 export const clearAnswerSecret = (qid: string) => localStorage.removeItem(answerKey(qid))
 const noSubscribe = () => () => {}
 export const usePlayerId = () => useSyncExternalStore(noSubscribe, getPlayerId, () => '')
