@@ -55,6 +55,7 @@ export function Room() {
   const writers = writing.filter((id) => id !== me).map((id) => names[id])
   const { asking, guessing } = getScores(questions)
   const tallies = { guessing, asking }
+  const latestRevealed = questions.findLast((q) => q.stats)?.id
   // Rank by average, so players aren't favored for answering or asking more; unscored sink to the bottom
   const avgOf = (id: string) => {
     const t = tallies[sortBy][id]
@@ -170,11 +171,11 @@ export function Room() {
         </div>
       </form>
 
-      {[...questions].reverse().map((q, i) => (
+      {[...questions].reverse().map((q) => (
         <QuestionCard
           key={q.id}
           {...{ q, view, me, names }}
-          stale={i > 0}
+          stale={q.id !== latestRevealed}
           onActive={() => ping(me, q.id)}
           onAnswer={(self, guess) => {
             const secret = newId(16)
@@ -394,7 +395,7 @@ function QuestionCard({
 
   /*
   Revealed questions collapse to just their header when tapped.
-  They start open until a newer question is asked, then collapse once: the key only
+  They start open until a newer question is revealed, then collapse once: the key only
   changes at that moment, so any manual open/close afterward is left alone.
   */
   if (q.stats)
