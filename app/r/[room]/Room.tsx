@@ -64,7 +64,7 @@ export function Room() {
   const sortHeader = (col: 'guessing' | 'asking', label: string, title: string) => (
     <th className="px-4 pt-3 pb-1 font-medium" aria-sort={sortBy === col ? 'descending' : 'none'}>
       <button
-        title={title}
+        {...{ title }}
         className={`-mx-1 rounded px-1 transition hover:text-fg ${sortBy === col ? 'text-fg' : ''} ${focus}`}
         onClick={() => setSortBy(col)}
       >
@@ -76,7 +76,7 @@ export function Room() {
   if (!names[me])
     return (
       <JoinScreen
-        room={room}
+        {...{ room }}
         names={Object.values(names)}
         onJoin={(name) => send({ type: 'join', player: me, name, secret: getSecret() })}
       />
@@ -92,7 +92,7 @@ export function Room() {
             </h1>
             <p className="text-sm text-muted">Share this page&apos;s URL to invite others.</p>
           </div>
-          <QrCode room={room} />
+          <QrCode {...{ room }} />
         </div>
         <div className="overflow-hidden rounded-2xl border border-line bg-surface text-sm backdrop-blur">
           <table className="w-full">
@@ -116,7 +116,7 @@ export function Room() {
                       </span>
                       {id === me ? (
                         <MyName
-                          name={name}
+                          {...{ name }}
                           onRename={(name) =>
                             send({ type: 'join', player: me, name, secret: getSecret() })
                           }
@@ -127,10 +127,10 @@ export function Room() {
                     </span>
                   </td>
                   <td className="px-4 py-2">
-                    <Score t={guessing[id]} detailed={detailed} />
+                    <Score t={guessing[id]} {...{ detailed }} />
                   </td>
                   <td className="px-4 py-2">
-                    <Score t={asking[id]} detailed={detailed} />
+                    <Score t={asking[id]} {...{ detailed }} />
                   </td>
                 </tr>
               ))}
@@ -173,11 +173,8 @@ export function Room() {
       {[...questions].reverse().map((q, i) => (
         <QuestionCard
           key={q.id}
-          q={q}
+          {...{ q, view, me, names }}
           stale={i > 0}
-          view={view}
-          me={me}
-          names={names}
           onActive={() => ping(me, q.id)}
           onAnswer={(self, guess) => {
             const secret = newId(16)
@@ -409,7 +406,7 @@ function QuestionCard({
           {header}
         </summary>
         <div className="mt-4 border-t border-line pt-5">
-          <Result stats={q.stats} names={names} me={me} by={q.by} view={view} />
+          <Result stats={q.stats} by={q.by} {...{ names, me, view }} />
         </div>
       </details>
     )
@@ -500,7 +497,7 @@ function Slider({
         type="range"
         min={-50}
         max={50}
-        value={value}
+        {...{ value }}
         onChange={(e) => onChange(Number(e.target.value))}
         className="range"
         style={{ '--pct': pos(value), '--fill': tone(value) } as CSSProperties}
