@@ -424,9 +424,12 @@ function QuestionCard({
           <span className="mr-auto text-sm text-muted">
             Answer locked in ✓
             {q.answering > 0 && (
-              <span className="whitespace-nowrap animate-pulse ml-3.5 text-xs ">
-                {q.answering} answering…
-              </span>
+              <>
+                {' '}
+                <span className="whitespace-nowrap animate-pulse ml-3 text-xs ">
+                  {q.answering} answering…
+                </span>
+              </>
             )}
           </span>
         ) : (
