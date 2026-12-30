@@ -47,12 +47,35 @@ async function db() {
       ],
       'write',
     )
+    .then(() => addActiveColumns(client!))
     .catch((e) => {
       ready = undefined
       throw e
     }))
   return client
 }
+
+/*
+Live activity per player: when they last typed or moved a slider, and on which question
+(null = writing a new one). SQLite has no ADD COLUMN IF NOT EXISTS, so check first.
+*/
+async function addActiveColumns(c: Client) {
+  const has = "SELECT 1 FROM pragma_table_info('players') WHERE name = 'active_at'"
+  if ((await c.execute(has)).rows.length) return
+  const tx = await c.transaction('write')
+  try {
+    // Recheck inside the transaction in case another cold start just added them
+    if ((await tx.execute(has)).rows.length) return
+    await tx.execute('ALTER TABLE players ADD COLUMN active_at INTEGER')
+    await tx.execute('ALTER TABLE players ADD COLUMN active_qid TEXT')
+    await tx.commit()
+  } finally {
+    tx.close()
+  }
+}
+
+// How long a player counts as active after their last ping
+const ACTIVE_MS = 15_000
 
 export class GameError extends Error {}
 export const fail = (message: string): never => {
@@ -67,7 +90,7 @@ export async function getRoom(room: string): Promise<RoomState> {
     await db()
   ).batch(
     [
-      sql`SELECT id, name FROM players WHERE room = ${room}`,
+      sql`SELECT id, name, active_at, active_qid FROM players WHERE room = ${room}`,
       sql`SELECT id, author, text, at, revealed FROM questions WHERE room = ${room} ORDER BY at`,
       sql`SELECT r.qid, r.player, r.guess FROM responded r
         JOIN questions q ON q.id = r.qid WHERE q.room = ${room}`,
@@ -78,8 +101,11 @@ export async function getRoom(room: string): Promise<RoomState> {
     'read',
   )
 
+  // Judged by the server's clock, since players' clocks can be off
+  const active = players.rows.filter((p) => Number(p.active_at) > Date.now() - ACTIVE_MS)
   return {
     names: Object.fromEntries(players.rows.map((p) => [String(p.id), String(p.name)])),
+    writing: active.filter((p) => p.active_qid === null).map((p) => String(p.id)),
     questions: questions.rows.map((q) => {
       const mine = answers.rows.filter((a) => a.qid === q.id)
       const who = responded.rows.filter((r) => r.qid === q.id)
@@ -89,6 +115,7 @@ export async function getRoom(room: string): Promise<RoomState> {
         text: String(q.text),
         at: Number(q.at),
         responded: who.map((r) => String(r.player)),
+        answering: q.revealed ? 0 : active.filter((p) => p.active_qid === q.id).length,
         // Guesses stay hidden until reveal too, so they can't sway anyone still answering
         stats: q.revealed
           ? stats(
@@ -143,9 +170,15 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
   if (a.type === 'join') return join(run, room, a, joined?.name as string | undefined)
   if (!joined) fail('Join the room first')
 
-  if (a.type === 'question')
+  const setActive = (at: number | null, qid: string | null = null) =>
+    run`UPDATE players SET active_at = ${at}, active_qid = ${qid} WHERE room = ${room} AND id = ${a.player}`
+  if (a.type === 'active' && a.qid === null) return setActive(Date.now())
+
+  if (a.type === 'question') {
+    await setActive(null)
     return run`INSERT INTO questions (id, room, author, text, at)
       VALUES (${crypto.randomUUID()}, ${room}, ${a.player}, ${a.text}, ${Date.now()})`
+  }
 
   const { rows } = await run`SELECT author, revealed,
     (SELECT count(*) FROM responded WHERE qid = questions.id) AS n
@@ -177,6 +210,8 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
   }
 
   if (already.rows.length) fail('Already answered')
+  if (a.type === 'active') return setActive(Date.now(), a.qid)
+  await setActive(null)
   await run`INSERT INTO responded (qid, player, guess, at)
     VALUES (${a.qid}, ${a.player}, ${a.guess}, ${Date.now()})`
   await run`INSERT INTO answers (qid, id, self) VALUES (${a.qid}, ${hash(a.secret)}, ${a.self})`

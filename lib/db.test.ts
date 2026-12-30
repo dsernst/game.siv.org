@@ -154,3 +154,30 @@ test('delete-question: only the asker, only before anyone answers', async () => 
     postToRoom(r, { type: 'delete-question', player: 'alice', qid: real }),
   ).rejects.toThrow('Already answered')
 })
+
+test('active: shows writing and answering until submit or 15s idle', async () => {
+  const r = 'active'
+  await postToRoom(r, { type: 'join', player: 'alice', name: 'Alice', secret: 's' })
+  await postToRoom(r, { type: 'join', player: 'bob', name: 'Bob', secret: 's' })
+  expect(postToRoom(r, { type: 'active', player: 'eve', qid: null })).rejects.toThrow()
+
+  await postToRoom(r, { type: 'active', player: 'alice', qid: null })
+  expect((await getRoom(r)).writing).toEqual(['alice'])
+  await postToRoom(r, { type: 'question', player: 'alice', text: 'X?' })
+  const { writing, questions } = await getRoom(r)
+  expect(writing).toEqual([])
+  const qid = questions[0].id
+
+  await postToRoom(r, { type: 'active', player: 'bob', qid })
+  expect((await getRoom(r)).questions[0]).toMatchObject({ answering: 1, responded: [] })
+  await raw.execute({
+    sql: 'UPDATE players SET active_at = active_at - 16000 WHERE room = ?',
+    args: [r],
+  })
+  expect((await getRoom(r)).questions[0].answering).toBe(0)
+
+  await postToRoom(r, { type: 'active', player: 'bob', qid })
+  await postToRoom(r, { type: 'answer', player: 'bob', qid, self: 0, guess: 0, secret: 'b' })
+  expect((await getRoom(r)).questions[0].answering).toBe(0)
+  expect(postToRoom(r, { type: 'active', player: 'bob', qid })).rejects.toThrow()
+})

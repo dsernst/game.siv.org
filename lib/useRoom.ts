@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Action, RoomState } from './game'
 
 // Not crypto.randomUUID(): it's missing on plain-http LAN addresses (phones hitting a dev laptop)
@@ -12,6 +12,16 @@ export const newId = (bytes = 6) =>
 const load = async (url: string): Promise<RoomState | null> => {
   const res = await fetch(url)
   return res.ok ? res.json() : null
+}
+
+const post = async (url: string, action: Action) => {
+  // Logged-in players prove it, since account players are locked
+  const token = getHint() && (await (await import('./firebase')).idToken())
+  return fetch(url, {
+    method: 'POST',
+    body: JSON.stringify(action),
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  })
 }
 
 /*
@@ -35,15 +45,12 @@ export function useRoom(room: string) {
     }
   }, [url])
 
+  const lastPing = useRef({ qid: null as string | null, at: 0 })
+
   const send = useCallback(
     async (action: Action) => {
-      // Logged-in players prove it, since account players are locked
-      const token = getHint() && (await (await import('./firebase')).idToken())
-      const res = await fetch(url, {
-        method: 'POST',
-        body: JSON.stringify(action),
-        headers: token ? { authorization: `Bearer ${token}` } : {},
-      })
+      lastPing.current.at = 0 // Submitting clears activity, so the next ping goes out right away
+      const res = await post(url, action)
       const error = res.ok ? undefined : await res.text()
       // Joins show their own error inline, since a locked name offers login
       if (error && action.type !== 'join') alert(error)
@@ -53,7 +60,15 @@ export function useRoom(room: string) {
     [url],
   )
 
-  return { state, send }
+  // Tells others you're answering `qid` (or writing a new question, if null). At most every 5s, and best effort
+  const ping = (player: string, qid: string | null) => {
+    const now = Date.now()
+    if (lastPing.current.qid === qid && now - lastPing.current.at < 5000) return
+    lastPing.current = { qid, at: now }
+    post(url, { type: 'active', player, qid }).catch(() => {})
+  }
+
+  return { state, send, ping }
 }
 
 const stored = (key: string) => {

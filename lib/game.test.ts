@@ -31,6 +31,7 @@ test('scores: asking and guessing tallied separately', () => {
     text: '',
     at: 0,
     responded: [],
+    answering: 0,
     stats: s,
   })
   const { asking, guessing } = scores([

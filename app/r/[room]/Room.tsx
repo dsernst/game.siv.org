@@ -14,6 +14,7 @@ import {
   type Stats,
   type Tally,
   verdict,
+  writingText,
 } from '@/lib/game'
 import {
   clearAnswerSecret,
@@ -33,11 +34,12 @@ type Question = RoomState['questions'][number]
 
 export function Room() {
   const { room } = useParams<{ room: string }>()
-  const { state, send } = useRoom(room)
+  const { state, send, ping } = useRoom(room)
   const me = usePlayerId()
   const [sortBy, setSortBy] = useState<'guessing' | 'asking'>('guessing')
   if (!me || !state) return null
-  const { names, questions } = state
+  const { names, questions, writing } = state
+  const writers = writing.filter((id) => id !== me).map((id) => names[id])
   const { asking, guessing } = getScores(questions)
   const tallies = { guessing, asking }
   // Rank by average, so players aren't favored for answering or asking more; unscored sink to the bottom
@@ -135,11 +137,20 @@ export function Room() {
           input.value = ''
         }}
       >
-        <label htmlFor="new-question" className="block px-1 text-sm font-medium text-muted">
-          New question:
-        </label>
+        <div className="flex justify-between gap-3 px-1 text-sm text-muted">
+          <label htmlFor="new-question" className="shrink-0 font-medium">
+            New question:
+          </label>
+          {writers.length > 0 && <span className="truncate">{writingText(writers)}</span>}
+        </div>
         <div className="flex gap-2">
-          <input id="new-question" name="text" placeholder="Do you agree that…" className={field} />
+          <input
+            id="new-question"
+            name="text"
+            placeholder="Do you agree that…"
+            className={field}
+            onInput={(e) => e.currentTarget.value.trim() && ping(me, null)}
+          />
           <button className={primary}>Ask</button>
         </div>
       </form>
@@ -151,6 +162,7 @@ export function Room() {
           stale={i > 0}
           me={me}
           names={names}
+          onActive={() => ping(me, q.id)}
           onAnswer={(self, guess) => {
             const secret = newId(16)
             setAnswer(q.id, secret, self, guess)
@@ -287,6 +299,7 @@ function QuestionCard({
   q,
   me,
   names,
+  onActive,
   onAnswer,
   onRetractAnswer,
   onReveal,
@@ -297,6 +310,7 @@ function QuestionCard({
   stale: boolean
   me: string
   names: Record<string, string>
+  onActive: () => void
   onAnswer: (self: number, guess: number) => void
   onRetractAnswer: () => void
   onReveal: () => void
@@ -379,7 +393,7 @@ function QuestionCard({
       {header}
 
       {!answered && (
-        <div className="space-y-5">
+        <div className="space-y-5" onChange={onActive}>
           <Slider
             label={
               <span>
@@ -404,7 +418,15 @@ function QuestionCard({
       )}
       <div className="flex items-center gap-2 border-t border-line pt-4">
         {answered ? (
-          <span className="mr-auto text-sm text-muted">Answer locked in ✓</span>
+          <span className="mr-auto text-sm text-muted">
+            Answer locked in ✓
+            {q.answering > 0 && (
+              <>
+                {' · '}
+                <span className="whitespace-nowrap">{q.answering} answering…</span>
+              </>
+            )}
+          </span>
         ) : (
           <button className={`${primary} h-9`} onClick={() => onAnswer(self, guess)}>
             Submit answer

@@ -14,6 +14,7 @@ export type Action =
   | { type: 'retract-answer'; player: string; qid: string; secret: string }
   | { type: 'reveal'; player: string; qid: string }
   | { type: 'delete-question'; player: string; qid: string }
+  | { type: 'active'; player: string; qid: string | null }
 
 export type Stats = {
   n: number
@@ -27,15 +28,23 @@ export type Stats = {
 // What the server shares with players: who answered, but never anyone's answer
 export type RoomState = {
   names: Record<string, string>
+  writing: string[]
   questions: {
     id: string
     by: string
     text: string
     at: number
     responded: string[]
+    answering: number // How many players are in the middle of answering. A count, so no one's hesitation is singled out
     stats: Stats | null
   }[]
 }
+
+// "Sam is writing…", "Sam, Emily are writing…", "3 people are writing…"
+export const writingText = (names: string[]) =>
+  names.length > 2
+    ? `${names.length} people are writing…`
+    : `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} writing…`
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 

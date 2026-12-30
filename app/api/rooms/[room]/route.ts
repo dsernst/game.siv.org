@@ -31,6 +31,8 @@ function parseAction(b: { [k: string]: unknown } | null): Action {
   if (b.type === 'join')
     return { type: 'join', player, name: str(b.name, 40), secret: str(b.secret, 64) }
   if (b.type === 'question') return { type: 'question', player, text: str(b.text, 300) }
+  if (b.type === 'active')
+    return { type: 'active', player, qid: b.qid === null ? null : str(b.qid, 40) }
   const qid = str(b.qid, 40)
   if (b.type === 'reveal') return { type: 'reveal', player, qid }
   if (b.type === 'delete-question') return { type: 'delete-question', player, qid }
