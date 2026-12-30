@@ -362,6 +362,12 @@ function QuestionCard({
       <div className="text-xs text-muted">
         asked by {names[q.by]}
         <span className="ml-3.5" />
+        {q.reveal?.early && (
+          <>
+            revealed early by {names[q.reveal.by]}
+            <span className="ml-3.5" />
+          </>
+        )}
         {q.responded.length} answered
         {q.responded.length ? ': ' : ''}
         {q.responded.map((id, i) => (

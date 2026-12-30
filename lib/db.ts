@@ -47,7 +47,9 @@ async function db() {
       ],
       'write',
     )
-    .then(() => addActiveColumns(client!))
+    .then(() => addColumns(client!, 'players', 'active_at INTEGER', 'active_qid TEXT'))
+    // Who revealed a question and when. Null for questions revealed before this was tracked
+    .then(() => addColumns(client!, 'questions', 'revealed_by TEXT', 'revealed_at INTEGER'))
     .catch((e) => {
       ready = undefined
       throw e
@@ -56,18 +58,17 @@ async function db() {
 }
 
 /*
-Live activity per player: when they last typed or moved a slider, and on which question
-(null = writing a new one). SQLite has no ADD COLUMN IF NOT EXISTS, so check first.
+Adds a group of columns, e.g. live activity per player: when they last typed or moved a slider,
+and on which question (null = writing a new one). SQLite has no ADD COLUMN IF NOT EXISTS, so check first.
 */
-async function addActiveColumns(c: Client) {
-  const has = "SELECT 1 FROM pragma_table_info('players') WHERE name = 'active_at'"
+async function addColumns(c: Client, table: string, ...cols: string[]) {
+  const has = `SELECT 1 FROM pragma_table_info('${table}') WHERE name = '${cols[0].split(' ')[0]}'`
   if ((await c.execute(has)).rows.length) return
   const tx = await c.transaction('write')
   try {
     // Recheck inside the transaction in case another cold start just added them
     if ((await tx.execute(has)).rows.length) return
-    await tx.execute('ALTER TABLE players ADD COLUMN active_at INTEGER')
-    await tx.execute('ALTER TABLE players ADD COLUMN active_qid TEXT')
+    for (const col of cols) await tx.execute(`ALTER TABLE ${table} ADD COLUMN ${col}`)
     await tx.commit()
   } finally {
     tx.close()
@@ -90,8 +91,8 @@ export async function getRoom(room: string): Promise<RoomState> {
     await db()
   ).batch(
     [
-      sql`SELECT id, name, active_at, active_qid FROM players WHERE room = ${room}`,
-      sql`SELECT id, author, text, at, revealed FROM questions WHERE room = ${room} ORDER BY at`,
+      sql`SELECT id, name, joined_at, active_at, active_qid FROM players WHERE room = ${room}`,
+      sql`SELECT id, author, text, at, revealed, revealed_by, revealed_at FROM questions WHERE room = ${room} ORDER BY at`,
       sql`SELECT r.qid, r.player, r.guess FROM responded r
         JOIN questions q ON q.id = r.qid WHERE q.room = ${room}`,
       // Answers only ever leave the server once revealed
@@ -116,6 +117,16 @@ export async function getRoom(room: string): Promise<RoomState> {
         at: Number(q.at),
         responded: who.map((r) => String(r.player)),
         answering: q.revealed ? 0 : active.filter((p) => p.active_qid === q.id).length,
+        reveal: q.revealed_by
+          ? {
+              by: String(q.revealed_by),
+              at: Number(q.revealed_at),
+              // Early if someone who had joined by then hadn't answered
+              early:
+                who.length <
+                players.rows.filter((p) => Number(p.joined_at) <= Number(q.revealed_at)).length,
+            }
+          : null,
         // Guesses stay hidden until reveal too, so they can't sway anyone still answering
         stats: q.revealed
           ? stats(
@@ -155,6 +166,7 @@ export const postToRoom = (room: string, action: Action, uid?: string) =>
 async function movePlayer(run: Run, room: string, from: string, to: string) {
   await run`UPDATE players SET id = ${to} WHERE room = ${room} AND id = ${from}`
   await run`UPDATE questions SET author = ${to} WHERE room = ${room} AND author = ${from}`
+  await run`UPDATE questions SET revealed_by = ${to} WHERE room = ${room} AND revealed_by = ${from}`
   await run`UPDATE responded SET player = ${to}
     WHERE player = ${from} AND qid IN (SELECT id FROM questions WHERE room = ${room})`
 }
@@ -195,7 +207,8 @@ async function apply(run: Run, room: string, a: Action, uid?: string) {
 
   if (a.type === 'reveal') {
     if (Number(q.n) < 2) fail('Need at least 2 answers to reveal')
-    return run`UPDATE questions SET revealed = 1 WHERE id = ${a.qid}`
+    return run`UPDATE questions SET revealed = 1, revealed_by = ${a.player}, revealed_at = ${Date.now()}
+      WHERE id = ${a.qid}`
   }
 
   const already = await run`SELECT 1 FROM responded WHERE qid = ${a.qid} AND player = ${a.player}`

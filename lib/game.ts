@@ -36,6 +36,7 @@ export type RoomState = {
     at: number
     responded: string[]
     answering: number // How many players are in the middle of answering. A count, so no one's hesitation is singled out
+    reveal: { by: string; at: number; early: boolean } | null // Null until revealed, and for older questions
     stats: Stats | null
   }[]
 }

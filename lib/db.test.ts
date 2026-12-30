@@ -50,8 +50,18 @@ test('room flow: answers hidden until reveal, and unlinked from players', async 
   const before = (await getRoom(r)).questions[0]
   expect(before.responded.sort()).toEqual(['alice', 'bob'])
   expect(before.stats).toBeNull()
+  expect(before.reveal).toBeNull()
 
   await postToRoom(r, { type: 'reveal', player: 'bob', qid })
+  expect((await getRoom(r)).questions[0].reveal).toEqual({
+    by: 'bob',
+    at: expect.any(Number),
+    early: false,
+  })
+  // Someone joining later doesn't make it an early reveal
+  await Bun.sleep(2)
+  await postToRoom(r, { type: 'join', player: 'dave', name: 'Dave', secret: 's' })
+  expect((await getRoom(r)).questions[0].reveal?.early).toBe(false)
   expect((await getRoom(r)).questions[0].stats).toMatchObject({
     n: 2,
     mean: 35,
@@ -133,6 +143,12 @@ test('rejoin: same name (any case) reclaims the player and their history', async
   await expect(
     postToRoom(r, { type: 'answer', player: 'alice2', qid, self: 0, guess: 0, secret: 'a2' }),
   ).rejects.toThrow('Already answered')
+
+  await postToRoom(r, { type: 'answer', player: 'bob', qid, self: 0, guess: 0, secret: 'b' })
+  await postToRoom(r, { type: 'join', player: 'carol', name: 'Carol', secret: 's' })
+  await postToRoom(r, { type: 'reveal', player: 'bob', qid })
+  await postToRoom(r, { type: 'join', player: 'bob2', name: 'Bob', secret: 's' })
+  expect((await getRoom(r)).questions[0].reveal).toMatchObject({ by: 'bob2', early: true })
 })
 
 test('delete-question: only the asker, only before anyone answers', async () => {
