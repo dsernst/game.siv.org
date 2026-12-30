@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { renderSVG } from 'uqr'
-import { focus } from '@/lib/styles'
+import { focus, secondary } from '@/lib/styles'
 
 // Button that opens a fullscreen QR code of the current page URL
 export function QrCode({ room }: { room: string }) {
@@ -46,16 +46,38 @@ export function QrCode({ room }: { room: string }) {
         >
           <div className="flex size-full flex-col items-center justify-center gap-6">
             <div
-              className="aspect-square w-full max-w-[min(100%,70dvh)] rounded-3xl bg-white/90 p-[6%] shadow-card [&>svg]:size-full"
+              className="aspect-square w-full max-w-[min(100%,70dvh,calc(100dvh-14rem))] rounded-3xl bg-white/90 p-[6%] shadow-card [&>svg]:size-full"
               dangerouslySetInnerHTML={{ __html: svg }}
             />
             <p className="font-mono text-lg">
               Join room: <span className="font-bold">{room}</span>
             </p>
+            <ShareLink />
             <p className="text-sm text-muted">Tap anywhere to close</p>
           </div>
         </dialog>
       )}
     </>
+  )
+}
+
+/** Opens the native share sheet for the current URL, or copies it where that's unsupported */
+function ShareLink() {
+  const [copied, setCopied] = useState(false)
+  const canShare = !!navigator.share
+
+  return (
+    <button
+      onClick={(e) => {
+        e.stopPropagation() // Keep the modal open
+
+        // Dismissing the share sheet rejects, which is fine to ignore
+        if (canShare) navigator.share({ url: location.href }).catch(() => {})
+        else navigator.clipboard.writeText(location.href).then(() => setCopied(true))
+      }}
+      className={secondary}
+    >
+      {canShare ? 'Share link' : !copied ? 'Copy link' : 'Copied!'}
+    </button>
   )
 }
