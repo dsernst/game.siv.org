@@ -248,10 +248,9 @@ function MyAnswer({ qid }: { qid: string }) {
 
   return (
     <>
-      {' · '}
       <button
         type="button"
-        className={`rounded px-0.5 transition cursor-pointer hover:bg-subtle hover:text-fg opacity-50 ${focus}`}
+        className={`ml-1 rounded px-1.5 transition cursor-pointer hover:bg-subtle hover:text-fg opacity-50 ${focus}`}
         onClick={(e) => {
           // Header sits in <summary> after reveal; don't toggle the card
           e.preventDefault()
@@ -340,7 +339,9 @@ function QuestionCard({
         )}
       </div>
       <div className="text-xs text-muted">
-        asked by {names[q.by]} · {q.responded.length} answered
+        asked by {names[q.by]}
+        <span className="ml-3.5" />
+        {q.responded.length} answered
         {q.responded.length ? ': ' : ''}
         {q.responded.map((id, i) => (
           <span key={id}>
