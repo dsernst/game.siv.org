@@ -31,12 +31,25 @@ import { QrCode } from './QrCode'
 import { field, focus, primary, secondary } from '@/lib/styles'
 
 type Question = RoomState['questions'][number]
+type View = { detailed: boolean; setDetailed: (on: boolean) => void }
 
 export function Room() {
   const { room } = useParams<{ room: string }>()
   const { state, send, ping } = useRoom(room)
   const me = usePlayerId()
   const [sortBy, setSortBy] = useState<'guessing' | 'asking'>('guessing')
+  // One Simple/Detailed choice for every question and room, remembered per browser
+  const [detailed, setDetailed] = useState(
+    () => typeof window !== 'undefined' && !!localStorage.getItem('detailed-results'),
+  )
+  const view = {
+    detailed,
+    setDetailed: (on: boolean) => {
+      if (on) localStorage.setItem('detailed-results', '1')
+      else localStorage.removeItem('detailed-results')
+      setDetailed(on)
+    },
+  }
   if (!me || !state) return null
   const { names, questions, writing } = state
   const writers = writing.filter((id) => id !== me).map((id) => names[id])
@@ -162,6 +175,7 @@ export function Room() {
           key={q.id}
           q={q}
           stale={i > 0}
+          view={view}
           me={me}
           names={names}
           onActive={() => ping(me, q.id)}
@@ -306,9 +320,11 @@ function QuestionCard({
   onReveal,
   onDeleteQuestion,
   stale,
+  view,
 }: {
   q: Question
   stale: boolean
+  view: View
   me: string
   names: Record<string, string>
   onActive: () => void
@@ -386,7 +402,7 @@ function QuestionCard({
           {header}
         </summary>
         <div className="mt-4 border-t border-line pt-5">
-          <Result stats={q.stats} names={names} me={me} by={q.by} />
+          <Result stats={q.stats} names={names} me={me} by={q.by} view={view} />
         </div>
       </details>
     )
@@ -512,11 +528,13 @@ function Result({
   names,
   me,
   by,
+  view: { detailed, setDetailed },
 }: {
   stats: Stats
   names: Record<string, string>
   me: string
   by: string
+  view: View
 }) {
   const pts = askerPoints(stats)
   const ranked = Object.keys(stats.guesses).sort((a, b) => miss(stats, a) - miss(stats, b))
@@ -526,11 +544,16 @@ function Result({
     <div className="animate-reveal space-y-4 text-sm">
       <div className="space-y-1">
         <p className="text-base font-semibold text-pretty">
-          {stance(stats)}:
-          <span className="tabular-nums" style={{ color: tone(stats.mean) }}>
-            {' '}
-            {fmt(stats.mean)}
-          </span>
+          {stance(stats)}
+          {detailed && (
+            <>
+              :
+              <span className="tabular-nums" style={{ color: tone(stats.mean) }}>
+                {' '}
+                {fmt(stats.mean)}
+              </span>
+            </>
+          )}
         </p>
         <p className="text-muted">{consensus(stats.spread)}</p>
       </div>
@@ -540,7 +563,7 @@ function Result({
             className="absolute -translate-x-1/2"
             style={{ left: labelPos(stats.mean), color: tone(stats.mean) }}
           >
-            Group {fmt(stats.mean)}
+            Group {detailed && fmt(stats.mean)}
           </span>
         </div>
         <div className="relative h-11 rounded-2xl bg-subtle">
@@ -561,7 +584,7 @@ function Result({
           {ranked.map((id) => (
             <span
               key={id}
-              title={`${names[id]} guessed ${fmt(stats.guesses[id])}`}
+              title={detailed ? `${names[id]} guessed ${fmt(stats.guesses[id])}` : names[id]}
               className="absolute top-1/2 grid size-6 -translate-1/2 place-items-center rounded-full text-[10px] font-semibold text-bg uppercase ring-2 ring-bg"
               style={{ left: pos(stats.guesses[id]), background: tone(stats.guesses[id]) }}
             >
@@ -570,8 +593,8 @@ function Result({
           ))}
         </div>
         <div className="mt-2 flex justify-between pb-2 text-[11px]/4 text-muted -mx-2">
-          <span className="text-(--neg) opacity-60">-50</span>
-          <span className="text-right text-(--pos) opacity-60">+50</span>
+          <span className="text-(--neg) opacity-60">{detailed ? '-50' : 'Disagree'}</span>
+          <span className="text-right text-(--pos) opacity-60">{detailed ? '+50' : 'Agree'}</span>
         </div>
       </div>
       <ol className="space-y-1.5 border-t border-line pt-3">
@@ -597,20 +620,49 @@ function Result({
                 </svg>
               )}
             </span>
-            <span className="text-xs text-muted tabular-nums">
-              guessed{' '}
-              <span style={{ color: tone(stats.guesses[id]) }}>{fmt(stats.guesses[id])}</span>, off
-              by {Math.round(miss(stats, id))}
-            </span>
+            {detailed && (
+              <span className="text-xs text-muted tabular-nums">
+                guessed{' '}
+                <span style={{ color: tone(stats.guesses[id]) }}>{fmt(stats.guesses[id])}</span>,
+                off by {Math.round(miss(stats, id))}
+              </span>
+            )}
             <span className="ml-auto font-semibold tabular-nums">{guessPoints(stats, id)}%</span>
           </li>
         ))}
       </ol>
-      <p className="border-t border-line pt-3 text-xs text-muted">
-        Guesses missed by {pts} on average ({verdict(stats.surprisal)}), so{' '}
-        {by === me ? 'you earn' : `${names[by]} earns`}{' '}
-        <strong className="text-fg">{pts} asking pts</strong>.
-      </p>
+      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3 text-xs text-muted">
+        <p className={`grow ${detailed ? 'basis-56' : ''}`}>
+          {detailed ? (
+            <>
+              Guesses missed by {pts} on average ({verdict(stats.surprisal)}), so{' '}
+              {by === me ? 'you earn' : `${names[by]} earns`}{' '}
+              <strong className="text-fg">{pts} asking pts</strong>.
+            </>
+          ) : (
+            `Guesses were ${verdict(stats.surprisal)} overall.`
+          )}
+        </p>
+        <div
+          role="group"
+          aria-label="Results view"
+          className="ml-auto flex shrink-0 rounded-full bg-subtle p-0.5 text-[11px] font-medium"
+        >
+          {(['Simple', 'Detailed'] as const).map((label) => {
+            const on = label === 'Detailed'
+            return (
+              <button
+                key={label}
+                aria-pressed={detailed === on}
+                className={`cursor-pointer rounded-full px-2.5 py-1 transition hover:text-fg aria-pressed:bg-accent-soft aria-pressed:text-fg ${focus}`}
+                onClick={() => setDetailed(on)}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
     </div>
   )
 }
