@@ -141,7 +141,9 @@ export function Room() {
           <label htmlFor="new-question" className="shrink-0 font-medium">
             New question:
           </label>
-          {writers.length > 0 && <span className="truncate">{writingText(writers)}</span>}
+          {writers.length > 0 && (
+            <span className="truncate animate-pulse">{writingText(writers)}</span>
+          )}
         </div>
         <div className="flex gap-2">
           <input
@@ -421,10 +423,9 @@ function QuestionCard({
           <span className="mr-auto text-sm text-muted">
             Answer locked in ✓
             {q.answering > 0 && (
-              <>
-                {' · '}
-                <span className="whitespace-nowrap">{q.answering} answering…</span>
-              </>
+              <span className="whitespace-nowrap animate-pulse ml-3.5 text-xs ">
+                {q.answering} answering…
+              </span>
             )}
           </span>
         ) : (
