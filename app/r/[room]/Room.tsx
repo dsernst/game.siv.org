@@ -336,7 +336,7 @@ function QuestionCard({
   me: string
   names: Record<string, string>
   onActive: () => void
-  onAnswer: (self: number, guess: number) => void
+  onAnswer: (self: number, guess: number) => Promise<unknown>
   onRetractAnswer: () => void
   onReveal: () => void
   onDeleteQuestion: () => void
@@ -344,6 +344,7 @@ function QuestionCard({
   const answered = q.responded.includes(me)
   const [self, setSelf] = useState(0)
   const [guess, setGuess] = useState(0)
+  const [sending, setSending] = useState(false)
   const card = 'rounded-3xl border border-line bg-surface p-5 shadow-card backdrop-blur-xl sm:p-6'
 
   const header = (
@@ -463,8 +464,15 @@ function QuestionCard({
             )}
           </span>
         ) : (
-          <button className={`${primary} h-9`} onClick={() => onAnswer(self, guess)}>
-            Submit answer
+          <button
+            className={`${primary} h-9 disabled:pointer-events-none disabled:animate-pulse`}
+            disabled={sending}
+            onClick={() => {
+              setSending(true)
+              onAnswer(self, guess).finally(() => setSending(false))
+            }}
+          >
+            {!sending ? 'Submit answer' : 'Submitting…'}
           </button>
         )}
         {/* Only people who've answered can reveal, so it never sits next to Submit */}
