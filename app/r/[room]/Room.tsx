@@ -127,10 +127,10 @@ export function Room() {
                     </span>
                   </td>
                   <td className="px-4 py-2">
-                    <Score t={guessing[id]} />
+                    <Score t={guessing[id]} detailed={detailed} />
                   </td>
                   <td className="px-4 py-2">
-                    <Score t={asking[id]} />
+                    <Score t={asking[id]} detailed={detailed} />
                   </td>
                 </tr>
               ))}
@@ -284,13 +284,20 @@ function MyAnswer({ qid }: { qid: string }) {
   )
 }
 
-function Score({ t }: { t?: Tally }) {
+function Score({ t, detailed }: { t?: Tally; detailed: boolean }) {
   if (!t) return <span className="text-muted">–</span>
+  const avg = Math.round(t.total / t.count)
+  if (!detailed)
+    return (
+      <span className="whitespace-nowrap tabular-nums">
+        <span className="font-semibold">{avg}</span> <span className="text-xs text-muted">avg</span>
+      </span>
+    )
   return (
     <span className="tabular-nums">
       <span className="font-semibold">{t.total}</span>{' '}
       <span className="text-xs text-muted">from {t.count}</span>
-      <span className="block text-[11px] text-muted">{Math.round(t.total / t.count)} avg</span>
+      <span className="block text-[11px] text-muted">{avg} avg</span>
     </span>
   )
 }
