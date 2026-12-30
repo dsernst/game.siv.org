@@ -75,7 +75,7 @@ function ShareLink() {
         if (canShare) navigator.share({ url: location.href }).catch(() => {})
         else navigator.clipboard.writeText(location.href).then(() => setCopied(true))
       }}
-      className={secondary}
+      className={`${secondary} outline-none focus-visible:bg-subtle`}
     >
       {canShare ? 'Share link' : !copied ? 'Copy link' : 'Copied!'}
     </button>
