@@ -4,7 +4,7 @@ import type { ConfirmationResult } from 'firebase/auth'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { field, primary } from '@/lib/styles'
-import { setHint, useHint } from '@/lib/useRoom'
+import { getHint, setHint, useHint } from '@/lib/useRoom'
 
 // Dynamic import keeps Firebase (~100KB) out of the initial bundle
 const firebase = () => import('@/lib/firebase')
@@ -25,6 +25,9 @@ const formatUS = (raw: string) => {
 }
 
 type Room = { room: string; name: string; others: string[] }
+
+// Last known rooms, shown instantly while fresh ones load
+const ROOMS_KEY = 'cached-rooms'
 
 // Links this device to the account (switching it to the account's player id), and lists its rooms
 async function linkDevice() {
@@ -52,7 +55,11 @@ export function Login({ onLinked }: { onLinked?: () => void }) {
   const [confirmation, setConfirmation] = useState<ConfirmationResult>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [rooms, setRooms] = useState<Room[]>()
+  const [rooms, setRooms] = useState<Room[] | undefined>(() =>
+    typeof window === 'undefined'
+      ? undefined
+      : (JSON.parse(localStorage.getItem(ROOMS_KEY)!) ?? undefined),
+  )
 
   useEffect(() => {
     if (!loggedInAs) return
@@ -64,8 +71,14 @@ export function Login({ onLinked }: { onLinked?: () => void }) {
     firebase()
       .then(({ onUser }) => {
         unsubscribe = onUser((user) => {
-          if (!user) return setHint(null)
+          if (!user) {
+            localStorage.removeItem(ROOMS_KEY)
+            setRooms(undefined)
+            return setHint(null)
+          }
           linkDevice().then((rooms) => {
+            if (!getHint()) return // Logged out while loading
+            localStorage.setItem(ROOMS_KEY, JSON.stringify(rooms))
             setRooms(rooms)
             onLinked?.()
           }, failed)
@@ -164,6 +177,7 @@ export function Login({ onLinked }: { onLinked?: () => void }) {
             setHint(null)
             localStorage.removeItem('player-id')
             localStorage.removeItem('player-secret')
+            localStorage.removeItem(ROOMS_KEY)
             setRooms(undefined)
             setError('')
             setPhone('')
