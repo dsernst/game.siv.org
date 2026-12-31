@@ -99,47 +99,49 @@ export function Room() {
           <QrCode {...{ room }} />
         </div>
         <div className="overflow-hidden rounded-2xl border border-line bg-surface text-sm backdrop-blur">
-          <table className="w-full">
-            <thead className="text-left text-[11px] text-muted">
-              <tr>
-                <th className="px-4 pt-3 pb-1 font-medium">Player</th>
-                {sortHeader('guessing', 'Guessing', 'How close your guesses land')}
-                {sortHeader('asking', 'Asking', 'How much your questions fool the group')}
-              </tr>
-            </thead>
-            <tbody>
-              {players.map(([id, name]) => (
-                <tr key={id} className="border-t border-line first:border-t-0">
-                  <td className="px-4 py-2">
-                    <span className={`flex items-center gap-2 ${id === me ? 'font-medium' : ''}`}>
-                      <span
-                        aria-hidden
-                        className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold uppercase ${id === me ? 'bg-accent-soft text-fg' : 'bg-subtle text-muted'}`}
-                      >
-                        {initial(name)}
-                      </span>
-                      {id === me ? (
-                        <MyName
-                          {...{ name }}
-                          onRename={(name) =>
-                            send({ type: 'join', player: me, name, secret: getSecret() })
-                          }
-                        />
-                      ) : (
-                        name
-                      )}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2">
-                    <Score t={guessing[id]} {...{ detailed }} />
-                  </td>
-                  <td className="px-4 py-2">
-                    <Score t={asking[id]} {...{ detailed }} />
-                  </td>
+          <div className="scroll-fade max-h-84 overflow-auto">
+            <table className="w-full">
+              <thead className="text-left text-[11px] text-muted">
+                <tr>
+                  <th className="px-4 pt-3 pb-1 font-medium">Player</th>
+                  {sortHeader('guessing', 'Guessing', 'How close your guesses land')}
+                  {sortHeader('asking', 'Asking', 'How much your questions fool the group')}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {players.map(([id, name]) => (
+                  <tr key={id} className="border-t border-line first:border-t-0">
+                    <td className="px-4 py-2">
+                      <span className={`flex items-center gap-2 ${id === me ? 'font-medium' : ''}`}>
+                        <span
+                          aria-hidden
+                          className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold uppercase ${id === me ? 'bg-accent-soft text-fg' : 'bg-subtle text-muted'}`}
+                        >
+                          {initial(name)}
+                        </span>
+                        {id === me ? (
+                          <MyName
+                            {...{ name }}
+                            onRename={(name) =>
+                              send({ type: 'join', player: me, name, secret: getSecret() })
+                            }
+                          />
+                        ) : (
+                          name
+                        )}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2">
+                      <Score t={guessing[id]} {...{ detailed }} />
+                    </td>
+                    <td className="px-4 py-2">
+                      <Score t={asking[id]} {...{ detailed }} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </header>
 
