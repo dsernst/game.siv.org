@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { askerPoints, consensus, guessPoints, scores, stance, stats } from './game'
+import { askerPoints, consensus, guessPoints, orderQuestions, scores, stance, stats } from './game'
 
 test('stance and consensus wording', () => {
   expect(stance(stats([-4, 6, 16], {}))).toBe('The group slightly agrees with the statement')
@@ -22,6 +22,34 @@ test('stats: opposite misses do not cancel out', () => {
   expect(s.surprisal).toBe(30)
   expect(guessPoints(s, 'a')).toBe(70)
   expect(askerPoints(s)).toBe(30)
+})
+
+test('orderQuestions: recency, or unrevealed ranked by answer count', () => {
+  const q = (
+    id: string,
+    at: number,
+    responded: string[],
+    s: ReturnType<typeof stats> | null = null,
+  ) => ({
+    id,
+    by: 'a',
+    text: '',
+    at,
+    responded,
+    answering: 0,
+    reveal: s ? { by: 'a', at, early: false } : null,
+    stats: s,
+  })
+  const revealed = stats([0, 0], { a: 0 })
+  const questions = [
+    q('old', 1, ['a', 'b']),
+    q('mid', 2, ['a'], revealed),
+    q('tie', 3, ['a', 'b']),
+    q('new', 4, []),
+  ]
+  expect(orderQuestions(questions, false).map((x) => x.id)).toEqual(['new', 'tie', 'mid', 'old'])
+  // Most answers first; equal counts stay newest-first; revealed drop below
+  expect(orderQuestions(questions, true).map((x) => x.id)).toEqual(['tie', 'old', 'new', 'mid'])
 })
 
 test('scores: asking and guessing tallied separately', () => {

@@ -8,6 +8,7 @@ import {
   guessPoints,
   initial,
   miss,
+  orderQuestions,
   scores as getScores,
   stance,
   type RoomState,
@@ -41,6 +42,10 @@ export function Room() {
   // One Simple/Detailed choice for every question and room, remembered per browser
   const [detailed, setDetailed] = useState(
     () => typeof window !== 'undefined' && !!localStorage.getItem('detailed-results'),
+  )
+  // Unrevealed questions can be ranked by how many answers they have, remembered per browser
+  const [byAnswers, setByAnswers] = useState(
+    () => typeof window !== 'undefined' && !!localStorage.getItem('sort-by-answers'),
   )
   const view = {
     detailed,
@@ -175,7 +180,35 @@ export function Room() {
         </div>
       </form>
 
-      {[...questions].reverse().map((q) => (
+      {questions.some((q) => !q.stats) && (
+        <div
+          role="group"
+          aria-label="Sort unrevealed questions"
+          className="ml-auto flex w-fit rounded-full bg-subtle p-0.5 text-[11px] font-medium"
+        >
+          {(
+            [
+              ['Newest', false],
+              ['Most answered', true],
+            ] as const
+          ).map(([label, on]) => (
+            <button
+              key={label}
+              aria-pressed={byAnswers === on}
+              className={`cursor-pointer rounded-full px-2.5 py-1 transition hover:text-fg aria-pressed:bg-accent-soft aria-pressed:text-fg ${focus}`}
+              onClick={() => {
+                if (on) localStorage.setItem('sort-by-answers', '1')
+                else localStorage.removeItem('sort-by-answers')
+                setByAnswers(on)
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {orderQuestions(questions, byAnswers).map((q) => (
         <QuestionCard
           key={q.id}
           {...{ q, view, me, names }}

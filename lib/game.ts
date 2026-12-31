@@ -98,6 +98,17 @@ export function consensus(spread: number) {
 
 export type Tally = { total: number; count: number }
 
+// Newest asked first, matching the room list. `byAnswers` ranks unrevealed questions by how many
+// answers they have (ties stay newest-first) and keeps revealed ones below, still newest-first
+export function orderQuestions(questions: RoomState['questions'], byAnswers: boolean) {
+  if (!byAnswers) return [...questions].reverse()
+  const open = questions.filter((q) => !q.stats)
+  const done = questions.filter((q) => q.stats)
+  open.sort((a, b) => b.responded.length - a.responded.length || b.at - a.at)
+  done.sort((a, b) => b.at - a.at)
+  return [...open, ...done]
+}
+
 // Askers earn the surprisal their questions uncover; guessers earn how close they land
 export function scores(questions: RoomState['questions']) {
   const asking: Record<string, Tally> = {}
