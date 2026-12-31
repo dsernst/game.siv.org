@@ -622,40 +622,42 @@ function Result({
           <span className="text-right text-(--pos) opacity-60">{detailed ? '+50' : 'Agree'}</span>
         </div>
       </div>
-      <ol className="space-y-1.5 border-t border-line pt-3">
-        <li className="flex justify-between text-[11px] text-muted">
+      <div className="space-y-1.5 border-t border-line pt-3">
+        <div className="flex justify-between text-[11px] text-muted">
           <span>Guesses</span>
           <span>Accuracy</span>
-        </li>
-        {ranked.map((id) => (
-          <li key={id} className="flex items-center gap-2">
-            <span className={id === me ? 'font-medium' : ''}>
-              {names[id]}
-              {id === me && ' (you)'}
-              {miss(stats, id) === best && (
-                // Crown icon
-                <svg
-                  role="img"
-                  aria-label="Closest guess"
-                  viewBox="0 0 16 16"
-                  className="ml-1 inline size-4 -translate-y-px fill-accent"
-                >
-                  <title>Closest guess</title>
-                  <path d="M2 5.5 5 8l3-4.5L11 8l3-2.5-1.25 7h-9.5z" />
-                </svg>
-              )}
-            </span>
-            {detailed && (
-              <span className="text-xs text-muted tabular-nums">
-                guessed{' '}
-                <span style={{ color: tone(stats.guesses[id]) }}>{fmt(stats.guesses[id])}</span>,
-                off by {Math.round(miss(stats, id))}
+        </div>
+        <ol className="scroll-fade -mr-4 max-h-55 space-y-1.5 overflow-auto pr-4">
+          {ranked.map((id) => (
+            <li key={id} className="flex items-center gap-2">
+              <span className={id === me ? 'font-medium' : ''}>
+                {names[id]}
+                {id === me && ' (you)'}
+                {miss(stats, id) === best && (
+                  // Crown icon
+                  <svg
+                    role="img"
+                    aria-label="Closest guess"
+                    viewBox="0 0 16 16"
+                    className="ml-1 inline size-4 -translate-y-px fill-accent"
+                  >
+                    <title>Closest guess</title>
+                    <path d="M2 5.5 5 8l3-4.5L11 8l3-2.5-1.25 7h-9.5z" />
+                  </svg>
+                )}
               </span>
-            )}
-            <span className="ml-auto font-semibold tabular-nums">{guessPoints(stats, id)}%</span>
-          </li>
-        ))}
-      </ol>
+              {detailed && (
+                <span className="text-xs text-muted tabular-nums">
+                  guessed{' '}
+                  <span style={{ color: tone(stats.guesses[id]) }}>{fmt(stats.guesses[id])}</span>,
+                  off by {Math.round(miss(stats, id))}
+                </span>
+              )}
+              <span className="ml-auto font-semibold tabular-nums">{guessPoints(stats, id)}%</span>
+            </li>
+          ))}
+        </ol>
+      </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3 text-xs text-muted">
         <p className={`grow ${detailed ? 'basis-56' : ''}`}>
           {detailed ? (
