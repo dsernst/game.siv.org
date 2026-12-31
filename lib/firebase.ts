@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import {
-  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
   onAuthStateChanged,
   RecaptchaVerifier,
   signInWithPhoneNumber,
@@ -9,13 +10,15 @@ import {
 } from 'firebase/auth'
 
 // Public by design (it ships to the browser). One project for both dev and prod
-export const auth = getAuth(
+export const auth = initializeAuth(
   initializeApp({
     apiKey: 'AIzaSyCbwrlotRnr5IVJPLBGd8LbHzYc8gVZe98',
     authDomain: 'game-siv-org.firebaseapp.com',
     projectId: 'game-siv-org',
     appId: '1:927620219204:web:037cbcdc27bb629e709711',
   }),
+  /* Skips getAuth()'s popup/redirect resolver. On iOS and Safari that resolver loads a hidden iframe before restoring the login. */
+  { persistence: indexedDBLocalPersistence },
 )
 
 // Skips reCAPTCHA in dev. Only Firebase test numbers work then, so dev never sends real texts
