@@ -57,15 +57,21 @@ export function Login({ onLinked }: { onLinked?: () => void }) {
   useEffect(() => {
     if (!loggedInAs) return
     let unsubscribe: (() => void) | undefined
-    firebase().then(({ onUser }) => {
-      unsubscribe = onUser((user) => {
-        if (!user) return setHint(null)
-        linkDevice().then((rooms) => {
-          setRooms(rooms)
-          onLinked?.()
-        }, console.error)
+    const failed = (err: unknown) => {
+      console.error(err)
+      setError('Couldn’t load your rooms.')
+    }
+    firebase()
+      .then(({ onUser }) => {
+        unsubscribe = onUser((user) => {
+          if (!user) return setHint(null)
+          linkDevice().then((rooms) => {
+            setRooms(rooms)
+            onLinked?.()
+          }, failed)
+        })
       })
-    })
+      .catch(failed)
     return () => unsubscribe?.()
   }, [loggedInAs, onLinked])
 
@@ -159,6 +165,7 @@ export function Login({ onLinked }: { onLinked?: () => void }) {
             localStorage.removeItem('player-id')
             localStorage.removeItem('player-secret')
             setRooms(undefined)
+            setError('')
             setPhone('')
             setStep('phone')
           }}
@@ -179,7 +186,13 @@ export function Login({ onLinked }: { onLinked?: () => void }) {
             </li>
           ))}
         </ul>
-      ) : null}
+      ) : rooms ? null : error ? (
+        <p className="text-sm text-red-600">{error}</p>
+      ) : (
+        <p role="status" className="animate-pulse text-sm text-muted">
+          Loading your rooms…
+        </p>
+      )}
     </div>
   )
 }
