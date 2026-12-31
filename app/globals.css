@@ -89,6 +89,20 @@
   }
 }
 
+/* Lets tbody scroll under a fixed thead while columns stay aligned */
+.scroll-table {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+}
+.scroll-table :is(thead, tbody, tr) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.scroll-table td {
+  align-content: center;
+}
+
 body {
   background: var(--wash);
   background-attachment: fixed;
