@@ -147,15 +147,20 @@ type Run = ReturnType<typeof runner>
 
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex')
 
-// One write transaction: commits if fn succeeds, always closes
+// One write transaction: commits if fn succeeds, otherwise rolls back
 async function write<T>(fn: (run: Run) => Promise<T>) {
   const tx = await (await db()).transaction('write')
   try {
     const result = await fn(runner(tx))
     await tx.commit()
     return result
-  } finally {
-    tx.close()
+  } catch (e) {
+    /*
+    Await the rollback so the write lock is released before responding. tx.close() doesn't wait, and Vercel can freeze the function before the release reaches Turso.
+    Ignore rollback errors so the original error still gets through.
+    */
+    await tx.rollback().catch(() => {})
+    throw e
   }
 }
 
