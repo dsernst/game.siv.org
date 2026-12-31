@@ -145,13 +145,14 @@ export function Room() {
 
       <form
         className="space-y-2"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
           const input = e.currentTarget.elements.namedItem('text') as HTMLInputElement
           const text = input.value.trim()
           if (!text) return
-          send({ type: 'question', player: me, text })
           input.value = ''
+          if ((await send({ type: 'question', player: me, text })) && !input.value)
+            input.value = text
         }}
       >
         <div className="flex justify-between gap-3 px-1 text-sm text-muted">

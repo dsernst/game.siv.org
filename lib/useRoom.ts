@@ -10,8 +10,13 @@ export const newId = (bytes = 6) =>
   ).join('')
 
 const load = async (url: string): Promise<RoomState | null> => {
-  const res = await fetch(url)
-  return res.ok ? res.json() : null
+  try {
+    const res = await fetch(url)
+    return res.ok ? await res.json() : null
+  } catch {
+    // Null on any failure, so callers can keep showing the last good state
+    return null
+  }
 }
 
 const post = async (url: string, action: Action) => {
@@ -32,9 +37,14 @@ export function useRoom(room: string) {
   const [state, setState] = useState<RoomState | null>(null)
   const url = `/api/rooms/${room}`
 
+  const reload = useCallback(async () => {
+    const next = await load(url)
+    if (next) setState(next)
+  }, [url])
+
   useEffect(() => {
     const refresh = () => {
-      if (!document.hidden) load(url).then(setState)
+      if (!document.hidden) reload()
     }
     refresh()
     const t = setInterval(refresh, 2000)
@@ -43,21 +53,24 @@ export function useRoom(room: string) {
       clearInterval(t)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [url])
+  }, [reload])
 
   const lastPing = useRef({ qid: null as string | null, at: 0 })
 
   const send = useCallback(
     async (action: Action) => {
       lastPing.current.at = 0 // Submitting clears activity, so the next ping goes out right away
-      const res = await post(url, action)
-      const error = res.ok ? undefined : await res.text()
+      const res = await post(url, action).catch(() => null)
+      const error = res?.ok
+        ? undefined
+        : (res?.status === 400 && (await res.text().catch(() => ''))) ||
+          'Something went wrong. Check your connection and try again.'
       // Joins show their own error inline, since a locked name offers login
       if (error && action.type !== 'join') alert(error)
-      setState(await load(url))
+      await reload()
       return error
     },
-    [url],
+    [url, reload],
   )
 
   // Tells others you're answering `qid` (or writing a new question, if null). At most every 5s, and best effort
