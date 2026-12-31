@@ -11,8 +11,11 @@ export async function GET(_: Request, { params }: Ctx) {
 export async function POST(req: Request, { params }: Ctx) {
   try {
     const room = str((await params).room, 40)
-    await postToRoom(room, parseAction(await req.json().catch(() => null)), await uidFrom(req))
-    return new Response(null, { status: 204 })
+    const action = parseAction(await req.json().catch(() => null))
+    await postToRoom(room, action, await uidFrom(req))
+    // The write already happened, so a failed read still has to count as success
+    const state = action.type === 'active' ? null : await getRoom(room).catch(() => null)
+    return state ? Response.json(state) : new Response(null, { status: 204 })
   } catch (e) {
     if (e instanceof GameError) return new Response(e.message, { status: 400 })
     throw e

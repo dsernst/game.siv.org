@@ -67,7 +67,9 @@ export function useRoom(room: string) {
           'Something went wrong. Check your connection and try again.'
       // Joins show their own error inline, since a locked name offers login
       if (error && action.type !== 'join') alert(error)
-      await reload()
+      const next = res?.ok ? await res.json().catch(() => null) : null
+      if (next) setState(next)
+      else await reload()
       return error
     },
     [url, reload],
