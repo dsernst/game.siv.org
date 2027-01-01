@@ -120,6 +120,12 @@ export function orderQuestions(
   return next
 }
 
+// True when ranking unrevealed questions by answer count would reshuffle the newest-first list
+export function answerSortHelps(questions: RoomState['questions']) {
+  const newest = orderQuestions(questions, false)
+  return orderQuestions(questions, true).some((q, i) => q.id !== newest[i].id)
+}
+
 // Askers earn the surprisal their questions uncover; guessers earn how close they land
 export function scores(questions: RoomState['questions']) {
   const asking: Record<string, Tally> = {}

@@ -1,5 +1,14 @@
 import { expect, test } from 'bun:test'
-import { askerPoints, consensus, guessPoints, orderQuestions, scores, stance, stats } from './game'
+import {
+  answerSortHelps,
+  askerPoints,
+  consensus,
+  guessPoints,
+  orderQuestions,
+  scores,
+  stance,
+  stats,
+} from './game'
 
 test('stance and consensus wording', () => {
   expect(stance(stats([-4, 6, 16], {}))).toBe('The group slightly agrees with the statement')
@@ -57,6 +66,8 @@ test('orderQuestions: recency, or unrevealed ranked by answer count', () => {
     'old',
     'new',
   ])
+  expect(answerSortHelps(questions)).toBe(true)
+  expect(answerSortHelps([q('a', 1, []), q('b', 2, [])])).toBe(false)
 })
 
 test('scores: asking and guessing tallied separately', () => {

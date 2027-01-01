@@ -8,6 +8,7 @@ import {
   guessPoints,
   initial,
   miss,
+  answerSortHelps,
   orderQuestions,
   scores as getScores,
   stance,
@@ -47,7 +48,9 @@ export function Room() {
   const [byAnswers, setByAnswers] = useState(
     () => typeof window !== 'undefined' && !!localStorage.getItem('sort-by-answers'),
   )
-  const { ordered, pinnedId, unpin } = useOrderedQuestions(state?.questions, byAnswers)
+  // Hide the sort toggle unless Most answered would actually reshuffle the list
+  const sortHelps = !!state && answerSortHelps(state.questions)
+  const { ordered, pinnedId, unpin } = useOrderedQuestions(state?.questions, byAnswers && sortHelps)
   const view = {
     detailed,
     setDetailed: (on: boolean) => {
@@ -181,7 +184,7 @@ export function Room() {
         </div>
       </form>
 
-      {questions.some((q) => !q.stats) && (
+      {sortHelps && (
         <div
           role="group"
           aria-label="Sort unrevealed questions"
