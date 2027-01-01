@@ -99,14 +99,25 @@ export function consensus(spread: number) {
 export type Tally = { total: number; count: number }
 
 // Newest asked first, matching the room list. `byAnswers` ranks unrevealed questions by how many
-// answers they have (ties stay newest-first) and keeps revealed ones below, still newest-first
-export function orderQuestions(questions: RoomState['questions'], byAnswers: boolean) {
+// answers they have (ties stay newest-first) and keeps revealed ones below, still newest-first.
+// `pin` holds a just-revealed question in the slot it already occupied, until it is unpinned
+export function orderQuestions(
+  questions: RoomState['questions'],
+  byAnswers: boolean,
+  pin?: { id: string; index: number } | null,
+) {
   if (!byAnswers) return [...questions].reverse()
   const open = questions.filter((q) => !q.stats)
   const done = questions.filter((q) => q.stats)
   open.sort((a, b) => b.responded.length - a.responded.length || b.at - a.at)
   done.sort((a, b) => b.at - a.at)
-  return [...open, ...done]
+  const ordered = [...open, ...done]
+  if (!pin) return ordered
+  const i = ordered.findIndex((q) => q.id === pin.id)
+  if (i < 0) return ordered
+  const next = ordered.filter((q) => q.id !== pin.id)
+  next.splice(Math.min(Math.max(pin.index, 0), next.length), 0, ordered[i])
+  return next
 }
 
 // Askers earn the surprisal their questions uncover; guessers earn how close they land

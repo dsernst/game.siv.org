@@ -50,6 +50,13 @@ test('orderQuestions: recency, or unrevealed ranked by answer count', () => {
   expect(orderQuestions(questions, false).map((x) => x.id)).toEqual(['new', 'tie', 'mid', 'old'])
   // Most answers first; equal counts stay newest-first; revealed drop below
   expect(orderQuestions(questions, true).map((x) => x.id)).toEqual(['tie', 'old', 'new', 'mid'])
+  // A just-revealed question can stay in the slot it already occupied
+  expect(orderQuestions(questions, true, { id: 'mid', index: 1 }).map((x) => x.id)).toEqual([
+    'tie',
+    'mid',
+    'old',
+    'new',
+  ])
 })
 
 test('scores: asking and guessing tallied separately', () => {

@@ -47,6 +47,7 @@ export function Room() {
   const [byAnswers, setByAnswers] = useState(
     () => typeof window !== 'undefined' && !!localStorage.getItem('sort-by-answers'),
   )
+  const { ordered, pinnedId, unpin } = useOrderedQuestions(state?.questions, byAnswers)
   const view = {
     detailed,
     setDetailed: (on: boolean) => {
@@ -208,11 +209,12 @@ export function Room() {
         </div>
       )}
 
-      {orderQuestions(questions, byAnswers).map((q) => (
+      {ordered.map((q) => (
         <QuestionCard
           key={q.id}
           {...{ q, view, me, names }}
           stale={q.id !== latestRevealed}
+          onUnpin={pinnedId === q.id ? unpin : undefined}
           onActive={() => ping(me, q.id)}
           onAnswer={(self, guess) => {
             const secret = newId(16)
@@ -232,6 +234,52 @@ export function Room() {
       ))}
     </main>
   )
+}
+
+/*
+Keep a just-revealed question in its current slot while Most answered is on, until Unpin.
+Catch the reveal on this render so the card never paints in its post-sort slot first.
+*/
+function useOrderedQuestions(questions: Question[] | undefined, byAnswers: boolean) {
+  // pin: held card + slot. seen: revealed ids last render. order: displayed ids last render
+  const [track, setTrack] = useState<{
+    pin: { id: string; index: number } | null
+    seen: string[] | null
+    order: string[]
+  }>({ pin: null, seen: null, order: [] })
+  const list = questions ?? []
+  let pin = byAnswers ? track.pin : null
+  // A question that just became revealed keeps the slot it already had
+  if (questions && track.seen && byAnswers) {
+    const seen = new Set(track.seen)
+    const latest = list
+      .filter((q) => q.stats && !seen.has(q.id))
+      .sort((a, b) => (a.reveal?.at ?? 0) - (b.reveal?.at ?? 0))
+      .at(-1)
+    const index = latest ? track.order.indexOf(latest.id) : -1
+    if (latest && index >= 0) pin = { id: latest.id, index }
+  }
+  if (pin && !list.some((q) => q.id === pin!.id && q.stats)) pin = null
+  // Sort, leaving the pinned card in place
+  const ordered = orderQuestions(list, byAnswers, pin)
+  // Remember this render so the next one can spot a new reveal and its slot
+  if (questions) {
+    const seen = list.filter((q) => q.stats).map((q) => q.id)
+    const order = ordered.map((q) => q.id)
+    if (
+      !track.seen ||
+      track.seen.join() !== seen.join() ||
+      track.order.join() !== order.join() ||
+      (track.pin?.id ?? null) !== (pin?.id ?? null) ||
+      track.pin?.index !== pin?.index
+    )
+      setTrack({ pin, seen, order })
+  }
+  return {
+    ordered,
+    pinnedId: pin?.id ?? null,
+    unpin: () => setTrack((t) => ({ ...t, pin: null })),
+  }
 }
 
 // Click your own name to rename. Enter or blur saves, Esc cancels
@@ -361,6 +409,7 @@ function QuestionCard({
   onRetractAnswer,
   onReveal,
   onDeleteQuestion,
+  onUnpin,
   stale,
   view,
 }: {
@@ -374,6 +423,7 @@ function QuestionCard({
   onRetractAnswer: () => void
   onReveal: () => void
   onDeleteQuestion: () => void
+  onUnpin?: () => void
 }) {
   const answered = q.responded.includes(me)
   const [self, setSelf] = useState(0)
@@ -383,6 +433,23 @@ function QuestionCard({
 
   const header = (
     <div className="space-y-1.5">
+      {onUnpin && (
+        <div className="flex items-center gap-3 text-xs text-muted mb-4">
+          <span>Latest reveal</span>
+          <button
+            type="button"
+            className={`rounded px-1.5 py-0.5 transition cursor-pointer hover:bg-subtle hover:text-fg border border-line ${focus}`}
+            onClick={(e) => {
+              // Header sits in <summary> after reveal; don't toggle the card
+              e.preventDefault()
+              e.stopPropagation()
+              onUnpin()
+            }}
+          >
+            Unpin
+          </button>
+        </div>
+      )}
       <div className="flex items-start gap-3">
         <p className="flex-1 text-base/6 font-medium text-pretty">{q.text}</p>
         {q.stats && <Chevron className="mt-1 group-open:rotate-180" />}
